@@ -155,7 +155,7 @@ app/src/main/java/com/daylight/app/
 
 ### Release Signing & CI
 - **Signing Config:** [app/build.gradle.kts](app/build.gradle.kts) reads `DAYLIGHT_KEYSTORE_PATH`, `DAYLIGHT_KEYSTORE_PASSWORD`, `DAYLIGHT_KEY_ALIAS`, and `DAYLIGHT_KEY_PASSWORD` environment variables first, with optional fallback to a local gitignored `keystore.properties` for personal sideloading. Keystore credentials and `.apk` binaries are excluded via [.gitignore](.gitignore).
-- **Automated CI:** [.github/workflows/android-ci.yml](.github/workflows/android-ci.yml) runs `testDebugUnitTest`, `assembleDebugAndroidTest`, `lintDebug`, `assembleRelease`, and an `aapt2 dump permissions` gate on pushes and pull requests to `main`.
+- **Automated CI:** [.github/workflows/android-ci.yml](.github/workflows/android-ci.yml) runs `testDebugUnitTest`, `assembleDebugAndroidTest`, `lintDebug`, `assembleRelease` (decoding `DAYLIGHT_KEYSTORE_BASE64` when configured or checking `app-release-unsigned.apk` otherwise), and an `aapt2 dump permissions` gate on pushes and pull requests to `main`.
 
 ---
 

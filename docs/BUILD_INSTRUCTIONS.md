@@ -32,7 +32,7 @@
 ## Signing Configuration
 - `app/build.gradle.kts` reads `DAYLIGHT_KEYSTORE_PATH`, `DAYLIGHT_KEYSTORE_PASSWORD`, `DAYLIGHT_KEY_ALIAS`, and `DAYLIGHT_KEY_PASSWORD` environment variables first, falling back to `keystore.properties` at the project root.
 - A local development keystore (`signing/daylight-local-release.jks`) is configured in the workspace (gitignored) so `Daylight-v1.0.3-release.apk` is immediately sideloadable on the OnePlus Nord 4. Use a private keystore via CI secrets/env variables before wider distribution.
-- Automated CI validation is defined in `.github/workflows/android-ci.yml`, including an `aapt2 dump permissions` check that fails the build if `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, or `QUERY_ALL_PACKAGES` ever appear.
+- Automated CI validation is defined in `.github/workflows/android-ci.yml`, which decodes `DAYLIGHT_KEYSTORE_BASE64` + `DAYLIGHT_KEYSTORE_PASSWORD` + `DAYLIGHT_KEY_ALIAS` + `DAYLIGHT_KEY_PASSWORD` when GitHub Secrets are configured (or falls back to auditing `app-release-unsigned.apk`), and fails if `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, or `QUERY_ALL_PACKAGES` ever appear.
 
 ## Installing on OnePlus Nord 4
 1. Transfer `Daylight-v1.0.3-release.apk` (or install via `adb install -r Daylight-v1.0.3-release.apk`).
