@@ -2,9 +2,13 @@ package com.daylight.app
 
 import android.content.Context
 import android.content.Intent
+import android.os.Looper
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.daylight.app.core.database.DaylightDatabase
@@ -20,23 +24,20 @@ import com.daylight.app.data.repository.RoomSleepRepository
 import com.daylight.app.data.repository.RoomUsageRepository
 import com.daylight.app.domain.sleep.DataCompleteness
 import com.daylight.app.domain.sleep.SleepSyncEngine
-import com.daylight.app.system.usage.UsageEventsDataSource
-import com.daylight.app.system.usage.UsageEventsQueryResult
 import com.daylight.app.domain.usage.UsageSyncEngine
 import com.daylight.app.system.battery.BatterySnapshot
 import com.daylight.app.system.battery.BatteryStatusProvider
 import com.daylight.app.system.notifications.LocalNotificationHelper
 import com.daylight.app.system.notifications.NotificationEvaluator
 import com.daylight.app.system.usage.AndroidPackageMetadataResolver
+import com.daylight.app.system.usage.UsageEventsDataSource
+import com.daylight.app.system.usage.UsageEventsQueryResult
+import com.daylight.app.ui.home.HomeUiState
 import com.daylight.app.ui.home.HomeViewModel
 import com.daylight.app.workers.DaylightReconciliationCoordinator
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -44,15 +45,15 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class HomeViewModelMidnightTest {
 
-    private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var database: DaylightDatabase
+    private lateinit var viewModelStore: ViewModelStore
     private val zone = ZoneId.of("Asia/Kolkata")
     private var currentMillis = ZonedDateTime.of(2026, 12, 23, 23, 55, 0, 0, zone).toInstant().toEpochMilli()
 
@@ -63,7 +64,7 @@ class HomeViewModelMidnightTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(testDispatcher)
+        viewModelStore = ViewModelStore()
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext(),
             DaylightDatabase::class.java,
@@ -74,12 +75,38 @@ class HomeViewModelMidnightTest {
 
     @After
     fun tearDown() {
+        viewModelStore.clear()
+        shadowOf(Looper.getMainLooper()).idle()
         database.close()
-        Dispatchers.resetMain()
+    }
+
+    private fun awaitUiState(
+        viewModel: HomeViewModel,
+        predicate: (HomeUiState) -> Boolean,
+    ): HomeUiState = runBlocking {
+        val collectorJob = launch {
+            viewModel.uiState.collect { }
+        }
+        try {
+            withTimeout(10_000L) {
+                while (true) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    val current = viewModel.uiState.value
+                    if (predicate(current)) {
+                        return@withTimeout current
+                    }
+                    delay(15L)
+                }
+            }
+            @Suppress("UNREACHABLE_CODE")
+            viewModel.uiState.value
+        } finally {
+            collectorJob.cancel()
+        }
     }
 
     @Test
-    fun refreshSystemStatusAndSync_switchesActiveDateAcrossMidnight() = runTest {
+    fun refreshSystemStatusAndSync_switchesActiveDateAcrossMidnight() = runBlocking {
         val context: Context = ApplicationProvider.getApplicationContext()
         database.dailyUsageDao().upsertAll(
             listOf(
@@ -149,26 +176,26 @@ class HomeViewModelMidnightTest {
             timeProvider = mutableTimeProvider,
         )
 
-        val viewModel = HomeViewModel(
-            permissionChecker = permissionChecker,
-            timeProvider = mutableTimeProvider,
-            batteryStatusProvider = object : BatteryStatusProvider {
-                override fun currentSnapshot() = BatterySnapshot(85, false)
-            },
-            preferencesRepository = prefs,
-            sleepRepository = sleepRepo,
-            usageRepository = usageRepo,
-            personalNoteRepository = noteRepo,
-            coordinator = coordinator,
-            packageMetadataResolver = AndroidPackageMetadataResolver(context),
-        )
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = HomeViewModel(
+                permissionChecker = permissionChecker,
+                timeProvider = mutableTimeProvider,
+                batteryStatusProvider = object : BatteryStatusProvider {
+                    override fun currentSnapshot() = BatterySnapshot(85, false)
+                },
+                preferencesRepository = prefs,
+                sleepRepository = sleepRepo,
+                usageRepository = usageRepo,
+                personalNoteRepository = noteRepo,
+                coordinator = coordinator,
+                packageMetadataResolver = AndroidPackageMetadataResolver(context),
+            ) as T
+        }
+        val viewModel = ViewModelProvider(viewModelStore, factory)[HomeViewModel::class.java]
 
-        val initialLoaded = kotlinx.coroutines.withContext(Dispatchers.Default) {
-            withTimeout(5_000L) {
-                viewModel.uiState.first {
-                    it.todayUsage?.date == "2026-12-23" && it.topAppsToday.isNotEmpty()
-                }
-            }
+        val initialLoaded = awaitUiState(viewModel) {
+            it.todayUsage?.date == "2026-12-23" && it.topAppsToday.isNotEmpty()
         }
         assertEquals(120, initialLoaded.todayUsage?.screenOnMinutes)
         assertEquals("com.example.yesterday", initialLoaded.topAppsToday.firstOrNull()?.first?.packageName)
@@ -177,13 +204,9 @@ class HomeViewModelMidnightTest {
         currentMillis = ZonedDateTime.of(2026, 12, 24, 7, 10, 0, 0, zone).toInstant().toEpochMilli()
         viewModel.refreshSystemStatusAndSync()
 
-        val rolledOver = kotlinx.coroutines.withContext(Dispatchers.Default) {
-            withTimeout(5_000L) {
-                viewModel.uiState.first {
-                    it.todayUsage?.date == "2026-12-24" &&
-                        it.topAppsToday.firstOrNull()?.first?.packageName == "com.example.today"
-                }
-            }
+        val rolledOver = awaitUiState(viewModel) {
+            it.todayUsage?.date == "2026-12-24" &&
+                it.topAppsToday.firstOrNull()?.first?.packageName == "com.example.today"
         }
         assertEquals(45, rolledOver.todayUsage?.screenOnMinutes)
         assertEquals("com.example.today", rolledOver.topAppsToday.firstOrNull()?.first?.packageName)
