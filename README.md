@@ -1,0 +1,185 @@
+# Daylight — Personal Intelligence & Digital Wellbeing
+
+**Daylight** is an offline-first, privacy-focused native Android personal intelligence dashboard built with **Kotlin** and **Jetpack Compose**. Inspired by minimal system wellbeing dashboards such as Vivo Jovi Home and OxygenOS, Daylight tracks screen time, application usage, phone-free intervals, and estimated sleep windows **100% locally on your device**—with no user accounts, no cloud sync, no analytics SDKs, and no internet permission.
+
+- **Current Version:** `v1.0.3` (`versionCode 6`)
+- **Platform:** Android 9.0+ (`minSdk 28`, `targetSdk 35`)
+- **Primary Target Hardware:** OnePlus Nord 4 (OxygenOS 14 / 15)
+- **Authoritative Specification:** [PRD.md](PRD.md)
+
+---
+
+## Core Philosophy & Offline Guarantee
+
+Daylight enforces an **absolute offline architecture** (`0` network capabilities):
+
+- **Forbidden Permissions Absent:** Confirmed absent in merged manifest and built APKs via `aapt2 dump permissions`:
+  - `android.permission.INTERNET`
+  - `android.permission.ACCESS_NETWORK_STATE` *(WorkManager's transitive declaration is explicitly removed via `tools:node="remove"`)*
+  - `android.permission.ACCESS_WIFI_STATE`
+  - `android.permission.QUERY_ALL_PACKAGES` *(replaced with `<queries>` scoped only to `ACTION_MAIN` + `CATEGORY_LAUNCHER`)*
+  - Location, Camera, Microphone, Contacts, SMS, and Accessibility services
+- **Zero Networking & Telemetry SDKs:** No Firebase, Supabase, Retrofit, OkHttp, Ktor, Volley, Play Services analytics, ads, or crash-reporting libraries.
+- **No Auto Backup Leakage:** `android:allowBackup="false"` with explicit empty backup rules and data-extraction rules (`app/src/main/res/xml/`).
+- **Honest Non-Medical Sleep Language:** Daylight estimates likely sleep windows strictly from phone inactivity signals and explicitly labels them *"Estimated sleep window based on phone activity"*—never claiming confirmed or medical sleep.
+
+### Permissions Used
+
+| Permission | Requirement | Purpose |
+| --- | --- | --- |
+| `PACKAGE_USAGE_STATS` | Special Access (Settings) | Reads local `UsageStatsManager` / `UsageEvents` screen and app activity history |
+| `POST_NOTIFICATIONS` | Optional (Android 13+) | Delivers local reminders (screen-time goal, bedtime, weekly summary) only when enabled |
+| WorkManager runtime permissions (`WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`) | Merged by `androidx.work` | Schedules periodic local reconciliation (~45 min) without custom receivers or permanent foreground services |
+
+---
+
+## Features & Screens
+
+### 1. Onboarding (`5` Steps)
+- Explains Daylight's offline-first design and how phone inactivity estimates sleep windows without medical claims.
+- Includes dedicated Android 13–15 **Restricted Settings** guidance (*App Info → Allow restricted settings*) for sideloaded APKs when enabling Usage Access, plus optional limited mode if skipped.
+
+### 2. Home Dashboard
+- **Time-Aware Greeting & Header:** Dynamic greeting, local date header, and Settings shortcut.
+- **Last Night Primary Sleep Card:** Estimated sleep duration, bedtime/wake times, timeline interruption bar, delta vs previous night, and confidence summary.
+- **Today's Screen Time Card:** Total daily screen-on duration, delta vs yesterday, circular goal/average progress gauge, and top apps breakdown strip.
+- **Today's Activity Ledger:** Most-used application, app count, longest phone-free break, unlock count, first & last phone pickup times, passive battery percentage/charging snapshot (`BatteryManager`), and a deterministic daily insight (shown only when history exists).
+- **Quick Local Notes:** Instant note capture sheet stored locally in SQLite/Room.
+
+### 3. Sleep Estimation (`Sleep` & `Sleep Details`)
+- **Automatic Screen-State Reconstruction:** Analyzes `SCREEN_INTERACTIVE`, `SCREEN_NON_INTERACTIVE`, keyguard (`KEYGUARD_SHOWN`/`KEYGUARD_HIDDEN`), `USER_INTERACTION`, and power events (`DEVICE_SHUTDOWN`/`DEVICE_STARTUP`).
+- **Detection Rules:**
+  - `3h–14h` inactivity candidates (`180–840` min) with optional `PRIMARY_SLEEP` (overnight/longest per wake date) vs `NAP` separation.
+  - Merges brief interruptions (`<= 5` min gap) while cumulative interruptions stay within a `10`-minute budget; ignores `< 30s` transient wakes only when keyguard/interaction evidence confirms the device stayed locked.
+  - Treats `DEVICE_SHUTDOWN` or unpaired `DEVICE_STARTUP` battery-depletion gaps conservatively as interrupted/non-sleep intervals rather than inflating sleep duration.
+- **Explainable Confidence (`0–100`):** Scored across inactivity duration (`35`), historical bedtime consistency (`20`), wake consistency (`20`), overnight timing (`15`), and supporting battery/keyguard signals (`10`). Requires `>= 3` prior `PRIMARY_SLEEP` sessions before claiming bedtime/wake consistency.
+- **Weekly Chart, Schedule Averages & History:** Interactive 7-night TalkBack-accessible duration bar chart, virtualized recorded-session list, session confidence breakdowns, linked personal notes, and **soft-delete tombstones** preventing historical reconciliation from restoring user-deleted sessions.
+
+### 4. Digital Wellbeing & App Analytics (`Usage` & `App Details`)
+- **Date Switcher & Midnight Rollover:** Browse available history days and automatically advance after midnight (`00:00`) upon resume.
+- **Metrics:** Daily screen-on time, unlock count, longest phone-free break, night usage (`11 PM – 6 AM`), 7-day average, and 30-day total.
+- **Interactive Charts:** 24-hour hourly usage bar chart and 7-day daily trend chart with touch & TalkBack accessibility inspection.
+- **Application Usage List:** Virtualized launcher-visible app list resolved via `PackageManager` with foreground durations and percentage shares (kept independent of total screen-on duration due to system overlays and Android reporting behavior), linking to per-app 30-day detail views.
+
+### 5. Deterministic Insights Engine (`Insights`)
+- Rule-based Kotlin analytics covering weekly sleep averages, bedtime/wake consistency, daily screen-time averages, top weekly app, day-over-day comparison, night-time phone usage, longest phone-free periods, and routine stability.
+- Enforces honest insufficient-data guardrails instead of synthesizing trends from sparse history.
+
+### 6. Settings, Privacy & System Diagnostics
+- **Goals & Preferences:** Optional daily screen-time target, sleep duration goal, preferred bedtime/wake window, and dark-first theme toggle (**Midnight Slate** `#0B1018` default and **True Black AMOLED** `#000000`).
+- **Local Notifications:** Optional screen-goal alerts, bedtime schedule reminders, and weekly summaries via `NotificationManager`.
+- **Local Notes Manager & Data Retention:** Full CRUD management for standalone or sleep-linked notes, plus configurable raw `ScreenEvent` pruning (`7–365` days).
+- **Privacy & Local Data Export:** Record counts overview, selective deletion (sleep / usage / notes / full wipe), and explicit **Storage Access Framework** (`CreateDocument`) local exports:
+  - **CSV:** Formula-injection protection neutralizing leading `=`, `+`, `-`, `@`, `\t`, and whitespace-prefixed formulas.
+  - **PDF:** Native Android `PdfDocument` A4 paginated reports with clean `90`-character word wrapping (`500`-row per-section bound with explicit CSV archive notice).
+- **Diagnostics Screen:** Live transparency into Usage Access status, Notification permission status, WorkManager periodic sync state (`45m` interval, `15m` flex), last successful sync/retrieval timestamps, data completeness, and bounded (`100`-row) local run logs with manual reconciliation trigger.
+
+---
+
+## Technical Architecture
+
+| Layer | Technology |
+| --- | --- |
+| Language & UI | Kotlin `2.0.21`, Jetpack Compose (`BOM 2024.12.01`), Material 3 |
+| Architecture & DI | MVVM + Clean Domain/Repository Layers, Dagger Hilt `2.53.1` (`KSP`) |
+| Persistence | Room SQLite `2.6.1` (`exportSchema = true`, `version = 1`), Preferences DataStore `1.1.1` with `ReplaceFileCorruptionHandler` |
+| System & Background | `UsageStatsManager`, `UsageEvents`, `PackageManager`, `BatteryManager`, `WorkManager 2.10.0`, `NotificationManager` |
+| Tooling & Lockfiles | AGP `8.7.3`, Gradle `8.10.2` with `dependencyLocking` (`app/gradle.lockfile`, `settings-gradle.lockfile`) |
+| Testing | JUnit 4, Kotlin Coroutines Test, Robolectric `4.14.1`, Room/WorkManager Testing, Compose UI Testing, AndroidX Instrumentation |
+
+### Project Layout
+
+```text
+app/src/main/java/com/daylight/app/
+├── core/
+│   ├── database/       # DaylightDatabase (Room v1, 7 tables), DatabaseMigrations, Hilt module
+│   ├── permissions/    # Usage Access & Notification runtime/settings permission helpers
+│   ├── preferences/    # DataStore schema + corruption-safe repository
+│   └── utilities/      # Locale-aware formatters & injectable TimeProvider
+├── data/
+│   ├── entities/       # SleepSession, DailyUsage, HourlyUsage, AppUsage, ScreenEvent, PersonalNote, DiagnosticLog
+│   ├── dao/            # Deduplication indices, soft-delete queries, bounded diagnostics
+│   └── repository/     # Room repositories + transactional data management
+├── domain/
+│   ├── sleep/          # Pure Kotlin sleep reconstruction engine & confidence scoring
+│   ├── usage/          # Screen/app usage calculator & bounded historical reconciliation sync
+│   ├── insights/       # Deterministic weekly/monthly/routine insights rules
+│   └── export/         # Safe CSV generator & native A4 PdfDocument report builder
+├── system/
+│   ├── usage/          # Android UsageEvents wrapper & PackageManager metadata resolver
+│   ├── battery/        # Passive BatteryManager snapshot reader
+│   └── notifications/  # Local notification channels & schedule evaluator
+├── workers/            # WorkManager 45-min periodic sync worker & coordination mutex
+└── ui/
+    ├── home/           # Home dashboard screen & midnight-aware ViewModel
+    ├── sleep/          # Sleep screen, details screen & ViewModels
+    ├── usage/          # Usage screen, App details screen & ViewModels
+    ├── insights/       # Insights screen & ViewModel
+    ├── onboarding/     # 5-step onboarding wizard
+    ├── settings/       # Goals, Preferences, Notifications, Notes management
+    ├── privacy/        # Privacy overview, export actions, selective/full wipe
+    ├── diagnostics/    # Live WorkManager, permission & run-log diagnostics
+    ├── components/     # Cards, grouped rows, virtualized list containers, interactive charts
+    └── theme/          # Midnight Slate & True Black AMOLED color systems + typography
+```
+
+---
+
+## Build, Verification & Release Setup
+
+### Prerequisites
+- **JDK:** 17 or 21
+- **Android SDK:** `compileSdk 35`, `build-tools 35.0.0`, `minSdk 28`
+
+### Local Commands
+
+```bash
+# Run all 42 JVM & Robolectric unit, Room, WorkManager, export, midnight, and Compose UI tests
+./gradlew testDebugUnitTest --no-daemon
+
+# Compile Android instrumentation smoke test APK
+./gradlew assembleDebugAndroidTest --no-daemon
+
+# Run Android Lint checks
+./gradlew lintDebug --no-daemon
+
+# Build Debug APK
+./gradlew assembleDebug --no-daemon
+
+# Build Minified & Signed Release APK (uses DAYLIGHT_KEYSTORE_* env vars or local keystore.properties)
+./gradlew assembleRelease --no-daemon
+
+# Verify offline APK permissions (must NOT include INTERNET or ACCESS_NETWORK_STATE)
+/opt/android-sdk/build-tools/35.0.0/aapt2 dump permissions app/build/outputs/apk/release/app-release.apk
+```
+
+### Release Signing & CI
+- **Signing Config:** [app/build.gradle.kts](app/build.gradle.kts) reads `DAYLIGHT_KEYSTORE_PATH`, `DAYLIGHT_KEYSTORE_PASSWORD`, `DAYLIGHT_KEY_ALIAS`, and `DAYLIGHT_KEY_PASSWORD` environment variables first, with optional fallback to a local gitignored `keystore.properties` for personal sideloading. Keystore credentials and `.apk` binaries are excluded via [.gitignore](.gitignore).
+- **Automated CI:** [.github/workflows/android-ci.yml](.github/workflows/android-ci.yml) runs `testDebugUnitTest`, `assembleDebugAndroidTest`, `lintDebug`, `assembleRelease`, and an `aapt2 dump permissions` gate on pushes and pull requests to `main`.
+
+---
+
+## Verification Status
+
+| Check Area | Environment | Result |
+| --- | --- | --- |
+| Unit, Room, WorkManager, Export, Midnight & Compose UI Tests | Build VM (JVM + Robolectric, `360dp` / `2.0x` font scale) | **42 / 42 Passed** (`0` failed, `0` skipped) |
+| Android Lint | Build VM | **0 errors**, **0 code/resource warnings** |
+| Offline Permission Audit (`aapt2`) | Build VM | **Pass** (Zero `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `QUERY_ALL_PACKAGES`) |
+| Signed Release Build (`R8` + APK Signer v2) | Build VM | **Pass** (`3.1 MB` minified APK verified) |
+| Device Instrumentation Smoke Suite (`androidTest`) | Build VM / Physical Device | Compiled (`app-debug-androidTest.apk`); awaiting `./gradlew connectedDebugAndroidTest` on OnePlus Nord 4 |
+| Hardware Runtime, 24–48h Battery, Airplane Mode Reboot & TalkBack | Physical OnePlus Nord 4 | **Pending Manual Device Validation** — see [OnePlus Nord 4 Checklist](docs/ONEPLUS_NORD_4_VALIDATION_CHECKLIST.md) |
+
+---
+
+## Documentation
+
+- [Product Requirements Document (PRD)](PRD.md)
+- [Build & Installation Instructions](docs/BUILD_INSTRUCTIONS.md)
+- [Offline Security Audit](docs/OFFLINE_SECURITY_AUDIT.md)
+- [Final APK Permission Audit](docs/APK_PERMISSION_AUDIT.md)
+- [Sleep Detection Limitations Report](docs/SLEEP_DETECTION_LIMITATIONS_REPORT.md)
+- [Battery Design & Testing Report](docs/BATTERY_TESTING_REPORT.md)
+- [OnePlus Nord 4 Physical Validation Checklist](docs/ONEPLUS_NORD_4_VALIDATION_CHECKLIST.md)
+- [Technical Deviations & Engineering Refinements](docs/TECHNICAL_DEVIATIONS.md)
+- [Changelog](CHANGELOG.md)

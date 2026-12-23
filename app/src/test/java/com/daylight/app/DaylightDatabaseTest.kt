@@ -1,0 +1,224 @@
+package com.daylight.app
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.daylight.app.core.database.DaylightDatabase
+import com.daylight.app.core.preferences.DataStoreUserPreferencesRepository
+import com.daylight.app.core.preferences.ThemeMode
+import com.daylight.app.core.utilities.TimeProvider
+import com.daylight.app.data.entities.AppUsageEntity
+import com.daylight.app.data.entities.DailyUsageEntity
+import com.daylight.app.data.entities.DiagnosticLogEntity
+import com.daylight.app.data.entities.HourlyUsageEntity
+import com.daylight.app.data.entities.PersonalNoteEntity
+import com.daylight.app.data.entities.ScreenEventEntity
+import com.daylight.app.data.entities.SleepSessionEntity
+import com.daylight.app.data.repository.RoomDataManagementRepository
+import com.daylight.app.data.repository.RoomDiagnosticRepository
+import com.daylight.app.data.repository.RoomPersonalNoteRepository
+import com.daylight.app.data.repository.RoomSleepRepository
+import com.daylight.app.domain.sleep.DataCompleteness
+import com.daylight.app.domain.sleep.SleepSessionType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.ZoneId
+
+@RunWith(RobolectricTestRunner::class)
+class DaylightDatabaseTest {
+
+    private lateinit var database: DaylightDatabase
+    private val fixedTime = object : TimeProvider {
+        override fun nowMillis(): Long = 1_766_500_000_000L
+        override fun zoneId(): ZoneId = ZoneId.of("Asia/Kolkata")
+    }
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            DaylightDatabase::class.java,
+        )
+            .allowMainThreadQueries()
+            .build()
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun screenEvents_deduplicateIdenticalTimestampTypeSource() = runTest {
+        val dao = database.screenEventDao()
+        val firstBatch = listOf(
+            ScreenEventEntity(timestamp = 1_000L, eventType = "SCREEN_NON_INTERACTIVE", source = "android"),
+            ScreenEventEntity(timestamp = 2_000L, eventType = "SCREEN_INTERACTIVE", source = "android"),
+        )
+        val overlappingBatch = listOf(
+            ScreenEventEntity(timestamp = 2_000L, eventType = "SCREEN_INTERACTIVE", source = "android"),
+            ScreenEventEntity(timestamp = 3_000L, eventType = "SCREEN_NON_INTERACTIVE", source = "android"),
+        )
+
+        dao.insertIgnoreDuplicates(firstBatch)
+        dao.insertIgnoreDuplicates(overlappingBatch)
+
+        val stored = dao.getBetween(0L, 10_000L)
+        assertEquals(3, stored.size)
+        assertEquals(listOf(1_000L, 2_000L, 3_000L), stored.map { it.timestamp })
+    }
+
+    @Test
+    fun sleepSession_softDeleteTombstoneBlocksReconciliationRecreation() = runTest {
+        val sleepRepo = RoomSleepRepository(database.sleepSessionDao(), fixedTime)
+        val session = SleepSessionEntity(
+            startTime = 1_000_000L,
+            endTime = 29_800_000L,
+            wakeDate = "2026-12-23",
+            durationMinutes = 480,
+            confidenceScore = 72,
+            confidenceBreakdown = "Long inactivity: 35; Overnight: 15",
+            interruptionMinutes = 2,
+            interruptionCount = 1,
+            sessionType = SleepSessionType.PRIMARY_SLEEP.storageValue,
+            dataCompleteness = DataCompleteness.COMPLETE.storageValue,
+            detectionMethod = "SCREEN_EVENTS_V1",
+            zoneId = "Asia/Kolkata",
+            createdAt = 29_900_000L,
+        )
+
+        assertTrue(sleepRepo.upsertIfNotSuppressed(session))
+        val inserted = sleepRepo.observeAllActive().first()
+        assertEquals(1, inserted.size)
+
+        // Delete session -> creates tombstone
+        sleepRepo.softDeleteSession(inserted.first().id)
+        assertTrue(sleepRepo.observeAllActive().first().isEmpty())
+
+        // Reconciled session covering overlapping window must be suppressed
+        val recreatedCandidate = session.copy(
+            id = 0L,
+            startTime = 1_300_000L,
+            endTime = 29_500_000L,
+        )
+        assertFalse(sleepRepo.upsertIfNotSuppressed(recreatedCandidate))
+        assertTrue(sleepRepo.observeAllActive().first().isEmpty())
+    }
+
+    @Test
+    fun diagnosticLogs_stayBoundedToMaxEntries() = runTest {
+        val dao = database.diagnosticLogDao()
+        repeat(12) { index ->
+            dao.insertBounded(
+                DiagnosticLogEntity(
+                    timestamp = 1_000L + index,
+                    workerName = "TestWorker",
+                    status = "SUCCESS",
+                    eventsProcessed = index,
+                    durationMs = 10L,
+                ),
+                maxEntries = 5,
+            )
+        }
+
+        val logs = dao.observeRecent(50).first()
+        assertEquals(5, logs.size)
+        assertEquals(1_011L, logs.first().timestamp)
+        assertEquals(1_007L, logs.last().timestamp)
+    }
+
+    @Test
+    fun personalNotes_crudAndSleepLinkSetNullOnSessionHardDelete() = runTest {
+        val sleepDao = database.sleepSessionDao()
+        val noteRepo = RoomPersonalNoteRepository(database.personalNoteDao(), fixedTime)
+        val sessionId = sleepDao.upsert(
+            SleepSessionEntity(
+                startTime = 100L,
+                endTime = 500L,
+                wakeDate = "2026-12-23",
+                durationMinutes = 420,
+                confidenceScore = 60,
+                confidenceBreakdown = "Test",
+                interruptionMinutes = 0,
+                interruptionCount = 0,
+                sessionType = SleepSessionType.PRIMARY_SLEEP.storageValue,
+                dataCompleteness = DataCompleteness.COMPLETE.storageValue,
+                detectionMethod = "TEST",
+                zoneId = "Asia/Kolkata",
+                createdAt = 600L,
+            ),
+        )
+
+        val noteId = noteRepo.saveNote(
+            title = "Late coffee",
+            content = "Had espresso at 9 PM",
+            sleepSessionId = sessionId,
+        )
+        assertEquals(1, noteRepo.observeNotesForSleepSession(sessionId).first().size)
+
+        sleepDao.deleteAll()
+        val remainingNote = database.personalNoteDao().getById(noteId)
+        assertNotNull(remainingNote)
+        assertNull(remainingNote?.sleepSessionId)
+    }
+
+    @Test
+    fun dailyHourlyAndAppUsage_andClearAllData() = runTest {
+        database.dailyUsageDao().upsert(
+            DailyUsageEntity(
+                date = "2026-12-23",
+                screenOnMinutes = 140,
+                firstInteraction = 100L,
+                lastInteraction = 900L,
+                sessionCount = 12,
+                phoneFreeMinutes = 480,
+                dataCompleteness = DataCompleteness.COMPLETE.storageValue,
+                updatedAt = 1000L,
+            ),
+        )
+        database.hourlyUsageDao().upsertAll(
+            listOf(HourlyUsageEntity(date = "2026-12-23", hourOfDay = 9, screenOnMinutes = 25, unlockCount = 3)),
+        )
+        database.appUsageDao().upsertAll(
+            listOf(AppUsageEntity(date = "2026-12-23", packageName = "com.example.app", foregroundMinutes = 30)),
+        )
+
+        val prefsRepo = DataStoreUserPreferencesRepository(
+            androidx.datastore.preferences.core.PreferenceDataStoreFactory.create {
+                ApplicationProvider.getApplicationContext<android.content.Context>()
+                    .filesDir.resolve("test_db_prefs_${System.nanoTime()}.preferences_pb")
+            },
+        )
+        prefsRepo.setOnboardingCompleted(true)
+        prefsRepo.setThemeMode(ThemeMode.AMOLED_BLACK)
+
+        val dataManagement = RoomDataManagementRepository(
+            database = database,
+            sleepSessionDao = database.sleepSessionDao(),
+            dailyUsageDao = database.dailyUsageDao(),
+            hourlyUsageDao = database.hourlyUsageDao(),
+            appUsageDao = database.appUsageDao(),
+            screenEventDao = database.screenEventDao(),
+            personalNoteDao = database.personalNoteDao(),
+            diagnosticLogDao = database.diagnosticLogDao(),
+            preferencesRepository = prefsRepo,
+        )
+
+        assertEquals(2, dataManagement.observeLocalDataSummary().first().dailyUsageCount + 1)
+        dataManagement.clearAllApplicationData(preserveOnboarding = true)
+
+        val summaryAfterClear = dataManagement.observeLocalDataSummary().first()
+        assertEquals(0, summaryAfterClear.totalRecords)
+        assertTrue(prefsRepo.preferencesFlow.first().onboardingCompleted)
+        assertEquals(ThemeMode.MIDNIGHT_SLATE, prefsRepo.preferencesFlow.first().themeMode)
+    }
+}

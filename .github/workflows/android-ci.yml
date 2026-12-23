@@ -1,0 +1,60 @@
+name: Daylight Offline Android CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Build, Test, Lint & Offline Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Run unit, Room, WorkManager & Compose UI tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Compile instrumentation test APK
+        run: ./gradlew assembleDebugAndroidTest --no-daemon
+
+      - name: Run Android Lint
+        run: ./gradlew lintDebug --no-daemon
+
+      - name: Build release APK
+        env:
+          DAYLIGHT_KEYSTORE_PATH: ${{ secrets.DAYLIGHT_KEYSTORE_PATH }}
+          DAYLIGHT_KEYSTORE_PASSWORD: ${{ secrets.DAYLIGHT_KEYSTORE_PASSWORD }}
+          DAYLIGHT_KEY_ALIAS: ${{ secrets.DAYLIGHT_KEY_ALIAS }}
+          DAYLIGHT_KEY_PASSWORD: ${{ secrets.DAYLIGHT_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Verify zero network or broad package permissions in release APK
+        run: |
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)"
+          PERMS="$("$AAPT2" dump permissions app/build/outputs/apk/release/app-release.apk)"
+          echo "$PERMS"
+          for FORBIDDEN in \
+            "android.permission.INTERNET" \
+            "android.permission.ACCESS_NETWORK_STATE" \
+            "android.permission.ACCESS_WIFI_STATE" \
+            "android.permission.QUERY_ALL_PACKAGES"; do
+            if echo "$PERMS" | grep -q "$FORBIDDEN"; then
+              echo "ERROR: Forbidden permission detected in release APK: $FORBIDDEN"
+              exit 1
+            fi
+          done

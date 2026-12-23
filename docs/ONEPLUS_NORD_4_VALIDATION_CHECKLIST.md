@@ -1,0 +1,30 @@
+# OnePlus Nord 4 — Physical Device Validation Checklist (Pending Manual Execution)
+
+> **Status:** **PENDING** — No physical OnePlus Nord 4 was connected to the build VM (`adb devices` empty). Complete these checks directly on your device after installing `Daylight-v1.0.3-release.apk`.
+
+## 1. Installation & Permissions (OxygenOS 14 / 15)
+- [ ] Install `Daylight-v1.0.3-release.apk` (`versionName 1.0.3`, `versionCode 6`) on OnePlus Nord 4.
+- [ ] Optionally run `./gradlew connectedDebugAndroidTest` via USB ADB to execute `DaylightDeviceInstrumentationTest` (`Room` + `WorkManager` + hardware `PdfDocument`) directly on device.
+- [ ] Verify onboarding Steps 1–5 render cleanly in Midnight Slate (`#0B1018`) and Material You monochrome adaptive launcher icon renders cleanly.
+- [ ] Grant **Usage Access**; verify the "Toggle greyed out -> App Info -> Allow restricted settings" guide works if sideload restriction appears.
+- [ ] Verify app labels and icons resolve cleanly for launcher apps without `QUERY_ALL_PACKAGES`.
+
+## 2. Offline & Airplane Mode Verification (PRD Section 16.5)
+- [ ] Enable Wi-Fi and mobile data; open Home, Sleep, Usage, Insights, Settings, Privacy, and Diagnostics; confirm zero external network connections.
+- [ ] Enable **Airplane Mode**, reboot the OnePlus Nord 4, open Daylight, and verify historical records, sleep estimates, usage charts, and local notes persist intact.
+- [ ] Optionally enable local reminders (`POST_NOTIFICATIONS` prompt on Android 13+) and verify local notification delivery.
+
+## 3. Core Functionality, Accessibility & OxygenOS Quirks
+- [ ] Check today's screen-on minutes and app list match observed habits reasonably (while keeping foreground app sums independent of total screen-on time).
+- [ ] Verify Always-On Display / Lift-to-Wake / notification peeks do not fracture overnight sleep windows falsely.
+- [ ] Verify date transitions across `00:00` midnight refresh Home, Sleep, Usage, and Insights cleanly upon returning to the app.
+- [ ] Optionally test **TalkBack** traversal over the Sleep and Usage bar charts (`HourlyUsageBarChart`, `DailyTrendBarChart`, `SleepDurationBarChart`).
+- [ ] Switch between **Midnight Slate** and **True Black AMOLED** in `Settings -> Preferences`.
+- [ ] Create/edit/delete a local note from Home, Sleep Details, and Settings -> Local Notes.
+- [ ] Delete a sleep session and verify `Diagnostics -> Run Reconciliation Now` does not restore it.
+- [ ] Export CSV and PDF via `Settings -> Privacy & Data Management` and open both files locally (verifying PDF text wrapping and readability).
+
+## 4. Performance & Battery Observations
+- [ ] Verify warm launch feels under 2 seconds and dashboard/history scrolling is smooth.
+- [ ] Observe battery consumption in Android Settings -> Battery (`adb shell dumpsys batterystats`) over 24–48 hours with WorkManager 45-minute periodic sync active.
+- [ ] Confirm `Diagnostics` shows real WorkManager `ENQUEUED` / run logs over 24+ hours.
