@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.4] — 2026-12-24 (`versionCode 7`)
+### Redesigned UI & Themes
+- **Cloud Mist Default Light Theme (`ThemeMode.CLOUD_MIST`):** Added airy sky-mist gradient atmospheric canvas (`DaylightScreenBackground`), frosted pearl focal hero cards (`DaylightHeroCard`), pure crisp white grouped sheets (`#FFFFFF`), high-contrast jet-black (`#111318`) capsule CTAs and value callout badges (`DaylightCalloutBadge`), and emerald positive trend deltas (`#19935B`).
+- **Dark Theme Preservation:** Retained **Midnight Slate** (`#0B1018`) and **True Black AMOLED** (`#000000`) selectable under `Settings -> Preferences`, with reactive edge-to-edge system bar appearance switching and adaptive light/dark window splash configuration.
+- **Zenvest Chart Polish:** Redesigned `DailyTrendBarChart` with a smooth Bezier trend line, vertical gradient fill, interactive node marker, crosshair rule, and floating onyx callout tooltip; updated sleep duration bars and screen headers to match.
+- **Verification:** `44 / 44` JVM/Robolectric tests pass (`0` failed, `0` skipped — including Cloud Mist hero, trend curve, and `SleepScreen` Compose render tests + `360dp` / `2.0x` font scaling), `0` Lint errors and `0` Kotlin/Compose/resource warnings, `0` `unslop-anything` mobile findings across `71` files, `aapt2 dump permissions` confirms zero forbidden permissions in Debug & Signed Release (`3.1 MB`) APKs.
+
 ## [1.0.3] — 2026-12-23 (`versionCode 6`)
 ### Hardened & Fixed
 - **Preferences Resilience:** Added `ReplaceFileCorruptionHandler` to `daylight_preferences` DataStore so corrupted preference files recover cleanly on both reads and writes.

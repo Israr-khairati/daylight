@@ -2,7 +2,7 @@
 
 **Daylight** is an offline-first, privacy-focused native Android personal intelligence dashboard built with **Kotlin** and **Jetpack Compose**. Inspired by minimal system wellbeing dashboards such as Vivo Jovi Home and OxygenOS, Daylight tracks screen time, application usage, phone-free intervals, and estimated sleep windows **100% locally on your device**—with no user accounts, no cloud sync, no analytics SDKs, and no internet permission.
 
-- **Current Version:** `v1.0.3` (`versionCode 6`)
+- **Current Version:** `v1.0.4` (`versionCode 7`)
 - **Platform:** Android 9.0+ (`minSdk 28`, `targetSdk 35`)
 - **Primary Target Hardware:** OnePlus Nord 4 (OxygenOS 14 / 15)
 - **Authoritative Specification:** [PRD.md](PRD.md)
@@ -66,7 +66,7 @@ Daylight enforces an **absolute offline architecture** (`0` network capabilities
 - Enforces honest insufficient-data guardrails instead of synthesizing trends from sparse history.
 
 ### 6. Settings, Privacy & System Diagnostics
-- **Goals & Preferences:** Optional daily screen-time target, sleep duration goal, preferred bedtime/wake window, and dark-first theme toggle (**Midnight Slate** `#0B1018` default and **True Black AMOLED** `#000000`).
+- **Goals & Preferences:** Optional daily screen-time target, sleep duration goal, preferred bedtime/wake window, and theme selector (**Cloud Mist** light default, **Midnight Slate** `#0B1018`, and **True Black AMOLED** `#000000`).
 - **Local Notifications:** Optional screen-goal alerts, bedtime schedule reminders, and weekly summaries via `NotificationManager`.
 - **Local Notes Manager & Data Retention:** Full CRUD management for standalone or sleep-linked notes, plus configurable raw `ScreenEvent` pruning (`7–365` days).
 - **Privacy & Local Data Export:** Record counts overview, selective deletion (sleep / usage / notes / full wipe), and explicit **Storage Access Framework** (`CreateDocument`) local exports:
@@ -120,7 +120,7 @@ app/src/main/java/com/daylight/app/
     ├── privacy/        # Privacy overview, export actions, selective/full wipe
     ├── diagnostics/    # Live WorkManager, permission & run-log diagnostics
     ├── components/     # Cards, grouped rows, virtualized list containers, interactive charts
-    └── theme/          # Midnight Slate & True Black AMOLED color systems + typography
+    └── theme/          # Cloud Mist (default), Midnight Slate & True Black AMOLED themes
 ```
 
 ---
@@ -134,7 +134,7 @@ app/src/main/java/com/daylight/app/
 ### Local Commands
 
 ```bash
-# Run all 42 JVM & Robolectric unit, Room, WorkManager, export, midnight, and Compose UI tests
+# Run all 44 JVM & Robolectric unit, Room, WorkManager, export, midnight, and Compose UI tests
 ./gradlew testDebugUnitTest --no-daemon
 
 # Compile Android instrumentation smoke test APK
@@ -145,6 +145,7 @@ app/src/main/java/com/daylight/app/
 
 # Build Debug APK
 ./gradlew assembleDebug --no-daemon
+# Output: app/build/outputs/apk/debug/app-debug.apk
 
 # Build Minified & Signed Release APK (uses DAYLIGHT_KEYSTORE_* env vars or local keystore.properties)
 ./gradlew assembleRelease --no-daemon
@@ -163,7 +164,7 @@ app/src/main/java/com/daylight/app/
 
 | Check Area | Environment | Result |
 | --- | --- | --- |
-| Unit, Room, WorkManager, Export, Midnight & Compose UI Tests | Build VM (JVM + Robolectric, `360dp` / `2.0x` font scale) | **42 / 42 Passed** (`0` failed, `0` skipped) |
+| Unit, Room, WorkManager, Export, Midnight & Compose UI Tests | Build VM (JVM + Robolectric, `360dp` / `2.0x` font scale) | **44 / 44 Passed** (`0` failed, `0` skipped) |
 | Android Lint | Build VM | **0 errors**, **0 code/resource warnings** |
 | Offline Permission Audit (`aapt2`) | Build VM | **Pass** (Zero `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `QUERY_ALL_PACKAGES`) |
 | Signed Release Build (`R8` + APK Signer v2) | Build VM | **Pass** (`3.1 MB` minified APK verified) |
