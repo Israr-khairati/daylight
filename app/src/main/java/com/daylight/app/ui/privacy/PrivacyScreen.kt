@@ -279,21 +279,25 @@ fun PrivacyScreen(
                     ) {
                         Button(
                             onClick = { csvLauncher.launch("daylight-export-${uiState.suggestedExportDate}.csv") },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.textPrimary,
-                                contentColor = colors.background,
+                                containerColor = colors.buttonPrimaryContainer,
+                                contentColor = colors.buttonPrimaryContent,
                             ),
                         ) {
                             Text("Export CSV")
                         }
                         OutlinedButton(
                             onClick = { pdfLauncher.launch("daylight-export-${uiState.suggestedExportDate}.pdf") },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(50),
                             border = BorderStroke(1.dp, colors.cardBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = colors.sheetSurface,
+                                contentColor = colors.textPrimary,
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp),
@@ -306,7 +310,7 @@ fun PrivacyScreen(
                         Text(
                             text = uiState.exportStatusMessage!!,
                             style = MaterialTheme.typography.bodySmall,
-                            color = colors.primaryAccent,
+                            color = colors.positiveAccent,
                         )
                     }
                 }
@@ -322,8 +326,12 @@ fun PrivacyScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = viewModel::clearSleepRecords,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(50),
                         border = BorderStroke(1.dp, colors.cardBorder),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = colors.sheetSurface,
+                            contentColor = colors.textPrimary,
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp),
@@ -333,8 +341,12 @@ fun PrivacyScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = viewModel::clearUsageRecords,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(50),
                         border = BorderStroke(1.dp, colors.cardBorder),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = colors.sheetSurface,
+                            contentColor = colors.textPrimary,
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp),
@@ -344,9 +356,12 @@ fun PrivacyScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { viewModel.requestClearAllDialog(true) },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(50),
                         border = BorderStroke(1.dp, colors.error.copy(alpha = 0.45f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = colors.sheetSurface,
+                            contentColor = colors.error,
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp),

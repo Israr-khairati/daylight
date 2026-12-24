@@ -39,11 +39,13 @@ import com.daylight.app.domain.sleep.SleepSessionType
 import com.daylight.app.ui.components.BottomNavDestination
 import com.daylight.app.ui.components.DailyTrendBarChart
 import com.daylight.app.ui.components.DaylightBottomNavBar
+import com.daylight.app.ui.components.DaylightCalloutBadge
 import com.daylight.app.ui.components.DaylightDivider
 import com.daylight.app.ui.components.DaylightGroupedSection
 import com.daylight.app.ui.components.DaylightHeroCard
 import com.daylight.app.ui.components.DaylightKeyValueRow
 import com.daylight.app.ui.components.DaylightPill
+import com.daylight.app.ui.components.DaylightScreenBackground
 import com.daylight.app.ui.components.HourlyUsageBarChart
 import com.daylight.app.ui.components.ProportionalAppBreakdownBar
 import com.daylight.app.ui.components.SleepDurationBarChart
@@ -320,6 +322,87 @@ class ComposeOnboardingAndThemeTest {
             composeRule.onAllNodesWithContentDescription("48m, 7 unlocks", substring = true)
                 .fetchSemanticsNodes().isNotEmpty(),
         )
+    }
+
+    @Test
+    fun cloudMistDefaultTheme_rendersHeroCalloutBadgeAndTrendCurve() {
+        composeRule.setContent {
+            DaylightTheme(themeMode = ThemeMode.CLOUD_MIST) {
+                val colors = LocalDaylightColors.current
+                DaylightScreenBackground {
+                    Column {
+                        DaylightHeroCard(accentColor = colors.sleepAccent) {
+                            DaylightCalloutBadge(text = if (!colors.isDark) "Cloud Mist Active" else "Dark Active")
+                            StatisticTile(
+                                label = "Bedtime",
+                                value = "11:35 PM",
+                                icon = Icons.Outlined.Bedtime,
+                                accentColor = colors.sleepAccent,
+                            )
+                        }
+                        DailyTrendBarChart(
+                            entries = listOf(
+                                "2026-12-21" to 160,
+                                "2026-12-22" to 215,
+                                "2026-12-23" to 190,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Cloud Mist Active").assertIsDisplayed()
+        composeRule.onNodeWithText("11:35 PM").assertIsDisplayed()
+        composeRule.onNodeWithText("3h 10m").assertIsDisplayed()
+    }
+
+    @Test
+    fun sleepScreen_rendersPrimarySleepHeroInCloudMistDefaultTheme() {
+        val zone = ZoneId.of("UTC")
+        val wake = ZonedDateTime.of(2026, 12, 23, 7, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val start = ZonedDateTime.of(2026, 12, 22, 23, 35, 0, 0, zone).toInstant().toEpochMilli()
+        val sampleSession = SleepSessionEntity(
+            id = 2L,
+            startTime = start,
+            endTime = wake,
+            wakeDate = "2026-12-23",
+            durationMinutes = 445,
+            confidenceScore = 82,
+            confidenceBreakdown = "Duration +35, Overnight +15",
+            interruptionMinutes = 0,
+            interruptionCount = 0,
+            sessionType = SleepSessionType.PRIMARY_SLEEP.storageValue,
+            dataCompleteness = "COMPLETE",
+            detectionMethod = "SCREEN_INACTIVITY",
+            zoneId = zone.id,
+            createdAt = wake,
+        )
+        val fakePrefs = FakeUserPreferencesRepository()
+        val fakeSleepRepo = FakeSleepRepository(listOf(sampleSession))
+        val fixedTimeProvider = object : TimeProvider {
+            override fun nowMillis(): Long = wake + 3_600_000L
+            override fun zoneId(): ZoneId = zone
+            override fun todayDate(): LocalDate = LocalDate.of(2026, 12, 23)
+        }
+        val sleepViewModel = SleepViewModel(fakeSleepRepo, fakePrefs, fixedTimeProvider)
+
+        composeRule.setContent {
+            DaylightTheme {
+                SleepScreen(
+                    onOpenSleepDetails = {},
+                    viewModel = sleepViewModel,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Estimated from phone inactivity, not medical sleep.").assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("7h 25m", substring = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("7h 25m", substring = true)[0].assertIsDisplayed()
     }
 
     private class FakePermissionChecker : PermissionChecker {

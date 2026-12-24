@@ -207,10 +207,10 @@ fun DiagnosticsScreen(
                     Button(
                         onClick = viewModel::runManualSync,
                         enabled = !uiState.isSyncingNow,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.textPrimary,
-                            contentColor = colors.background,
+                            containerColor = colors.buttonPrimaryContainer,
+                            contentColor = colors.buttonPrimaryContent,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -226,7 +226,7 @@ fun DiagnosticsScreen(
                     DiagnosticRow(
                         label = "Usage Access status",
                         value = if (uiState.permissionState.hasUsageAccess) "Granted" else "Not granted",
-                        valueColor = if (uiState.permissionState.hasUsageAccess) colors.primaryAccent else colors.warning,
+                        valueColor = if (uiState.permissionState.hasUsageAccess) colors.positiveAccent else colors.warning,
                     )
                     DaylightDivider()
                     DiagnosticRow(
@@ -256,7 +256,7 @@ fun DiagnosticsScreen(
                     DiagnosticRow(
                         label = "Background work",
                         value = uiState.workStatus.stateLabel,
-                        valueColor = if (uiState.workStatus.isWorkManagerAvailable) colors.primaryAccent else colors.error,
+                        valueColor = if (uiState.workStatus.isWorkManagerAvailable) colors.positiveAccent else colors.error,
                     )
                     DaylightDivider()
                     val availability = if (uiState.summary.screenEventCount > 0 && uiState.earliestEventTimestamp != null) {
@@ -363,7 +363,7 @@ fun DiagnosticsScreen(
                                         Text(
                                             text = log.status,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = if (log.status == "SUCCESS") colors.primaryAccent else colors.warning,
+                                            color = if (log.status == "SUCCESS") colors.positiveAccent else colors.warning,
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))

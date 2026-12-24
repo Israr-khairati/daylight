@@ -3,6 +3,7 @@ package com.daylight.app.ui.usage
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -41,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,7 +58,9 @@ import com.daylight.app.ui.components.DailyTrendBarChart
 import com.daylight.app.ui.components.DaylightCard
 import com.daylight.app.ui.components.DaylightDivider
 import com.daylight.app.ui.components.DaylightGroupedSection
+import com.daylight.app.ui.components.DaylightHeroCard
 import com.daylight.app.ui.components.DaylightKeyValueRow
+import com.daylight.app.ui.components.DaylightScreenBackground
 import com.daylight.app.ui.components.DaylightSectionHeader
 import com.daylight.app.ui.components.DaylightVirtualizedGroupRow
 import com.daylight.app.ui.components.EmptyStateCard
@@ -82,259 +87,261 @@ fun UsageScreen(
         onPauseOrDispose { }
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.background),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = topInset + 16.dp,
-            bottom = 24.dp,
-        ),
-        verticalArrangement = Arrangement.Top,
-    ) {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Screen time",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = colors.textPrimary,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Daily usage and launcher-visible apps",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary,
-                    )
-                }
-                IconButton(
-                    onClick = { if (!uiState.isRefreshing) viewModel.refreshPermissionAndSync(force = true) },
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Refresh usage",
-                        tint = if (uiState.isRefreshing) colors.textMuted else colors.textSecondary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
-
-        if (!uiState.hasUsageAccess) {
+    DaylightScreenBackground {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topInset + 16.dp,
+                bottom = 24.dp,
+            ),
+            verticalArrangement = Arrangement.Top,
+        ) {
             item {
-                PermissionExplanationCard(
-                    hasUsageAccess = false,
-                    onOpenUsageSettings = { context.startActivity(viewModel.usageAccessIntent()) },
-                    onOpenAppInfo = { context.startActivity(viewModel.appDetailsIntent()) },
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-            }
-        }
-
-        // Compact date switcher tabs (8dp radius, zero pill spam)
-        if (uiState.availableHistory.isNotEmpty()) {
-            item {
-                LazyRow(
-                    modifier = Modifier.padding(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(uiState.availableHistory, key = { it.date }) { day ->
-                        val selected = uiState.selectedDate == day.date
-                        Surface(
-                            onClick = { viewModel.selectDate(day.date) },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (selected) colors.primaryAccent else colors.cardBackground,
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) colors.primaryAccent else colors.cardBorder,
-                            ),
-                        ) {
-                            Text(
-                                text = DaylightFormatters.formatShortDateLabel(day.date, today),
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                                ),
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary else colors.textSecondary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Screen time",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = colors.textPrimary,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Daily usage and launcher-visible apps",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                    }
+                    Surface(
+                        onClick = { if (!uiState.isRefreshing) viewModel.refreshPermissionAndSync(force = true) },
+                        shape = CircleShape,
+                        color = colors.sheetSurface,
+                        border = BorderStroke(1.dp, colors.cardBorder),
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Refresh usage",
+                                tint = if (uiState.isRefreshing) colors.textMuted else colors.textPrimary,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
                 }
             }
-        }
 
-        // Primary Screen-Time Card + Proportional App Strip
-        item {
-            val selected = uiState.selectedDayUsage
-            val delta = uiState.previousDayDeltaPercent
-            val dateLabel = DaylightFormatters.formatShortDateLabel(uiState.selectedDate, today)
-            DaylightCard(modifier = Modifier.padding(bottom = 16.dp)) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = dateLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colors.primaryAccent,
+            if (!uiState.hasUsageAccess) {
+                item {
+                    PermissionExplanationCard(
+                        hasUsageAccess = false,
+                        onOpenUsageSettings = { context.startActivity(viewModel.usageAccessIntent()) },
+                        onOpenAppInfo = { context.startActivity(viewModel.appDetailsIntent()) },
+                        modifier = Modifier.padding(bottom = 16.dp),
                     )
-                    if (delta != null) {
-                        val deltaLabel = when {
-                            delta < 0 -> "${abs(delta)}% lower vs previous"
-                            delta > 0 -> "+$delta% vs previous"
-                            else -> "Same as previous"
+                }
+            }
+
+            if (uiState.availableHistory.isNotEmpty()) {
+                item {
+                    LazyRow(
+                        modifier = Modifier.padding(bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(uiState.availableHistory, key = { it.date }) { day ->
+                            val selected = uiState.selectedDate == day.date
+                            Surface(
+                                onClick = { viewModel.selectDate(day.date) },
+                                shape = RoundedCornerShape(50),
+                                color = if (selected) colors.buttonPrimaryContainer else colors.sheetSurface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) colors.buttonPrimaryContainer else colors.cardBorder,
+                                ),
+                            ) {
+                                Text(
+                                    text = DaylightFormatters.formatShortDateLabel(day.date, today),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                    ),
+                                    color = if (selected) colors.buttonPrimaryContent else colors.textSecondary,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                )
+                            }
                         }
+                    }
+                }
+            }
+
+            item {
+                val selected = uiState.selectedDayUsage
+                val delta = uiState.previousDayDeltaPercent
+                val dateLabel = DaylightFormatters.formatShortDateLabel(uiState.selectedDate, today)
+                DaylightHeroCard(
+                    accentColor = colors.primaryAccent,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                ) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Text(
-                            text = deltaLabel,
+                            text = dateLabel,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.primaryAccent,
+                        )
+                        if (delta != null) {
+                            val deltaLabel = when {
+                                delta < 0 -> "${abs(delta)}% lower vs previous"
+                                delta > 0 -> "+$delta% vs previous"
+                                else -> "Same as previous"
+                            }
+                            Text(
+                                text = deltaLabel,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                color = if (delta <= 0) colors.positiveAccent else colors.warning,
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = selected?.let { DaylightFormatters.formatDuration(it.screenOnMinutes) } ?: "No data",
+                        style = MaterialTheme.typography.displayMedium,
+                        color = colors.textPrimary,
+                    )
+                    if (selected != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${selected.sessionCount} unlocks, longest break ${DaylightFormatters.formatDuration(selected.phoneFreeMinutes)}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (delta <= 0) colors.primaryAccent else colors.warning,
+                            color = colors.textSecondary,
+                        )
+                    }
+
+                    if (uiState.appUsages.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        ProportionalAppBreakdownBar(
+                            segments = uiState.appUsages.take(4).map {
+                                it.metadata.displayName to it.entity.foregroundMinutes
+                            },
                         )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = selected?.let { DaylightFormatters.formatDuration(it.screenOnMinutes) } ?: "No data",
-                    style = MaterialTheme.typography.displayMedium,
-                    color = colors.textPrimary,
-                )
-                if (selected != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${selected.sessionCount} unlocks, longest break ${DaylightFormatters.formatDuration(selected.phoneFreeMinutes)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary,
+            item {
+                val selected = uiState.selectedDayUsage
+                DaylightGroupedSection(modifier = Modifier.padding(bottom = 16.dp)) {
+                    DaylightKeyValueRow(
+                        label = "Night usage (11 PM to 6 AM)",
+                        value = if (selected != null) DaylightFormatters.formatDuration(uiState.nightTimeMinutes) else "No data",
+                        valueColor = if (selected != null) colors.textPrimary else colors.textMuted,
+                    )
+                    DaylightDivider()
+                    DaylightKeyValueRow(
+                        label = "7-day daily average",
+                        supportingText = if (uiState.weeklyAverageMinutes == null) "Needs 2+ days of history" else null,
+                        value = uiState.weeklyAverageMinutes?.let {
+                            DaylightFormatters.formatDuration(it)
+                        } ?: "Insufficient data",
+                        valueColor = if (uiState.weeklyAverageMinutes != null) colors.textPrimary else colors.textMuted,
+                    )
+                    DaylightDivider()
+                    DaylightKeyValueRow(
+                        label = "30-day total",
+                        value = uiState.monthlyTotalMinutes?.let {
+                            DaylightFormatters.formatDuration(it)
+                        } ?: "No data",
+                        valueColor = if (uiState.monthlyTotalMinutes != null) colors.textPrimary else colors.textMuted,
                     )
                 }
+            }
 
-                if (uiState.appUsages.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    ProportionalAppBreakdownBar(
-                        segments = uiState.appUsages.take(4).map {
-                            it.metadata.displayName to it.entity.foregroundMinutes
+            if (uiState.hourlyUsages.isNotEmpty()) {
+                item {
+                    DaylightCard(modifier = Modifier.padding(bottom = 16.dp)) {
+                        Text(
+                            text = "Hourly activity",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Tap any hour to inspect duration and unlocks",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        HourlyUsageBarChart(hourlyUsages = uiState.hourlyUsages)
+                    }
+                }
+            }
+
+            if (uiState.availableHistory.size >= 2) {
+                item {
+                    val recentReversed = uiState.availableHistory.take(7).reversed()
+                    DaylightCard(modifier = Modifier.padding(bottom = 16.dp)) {
+                        Text(
+                            text = "Recent daily history",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary,
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        DailyTrendBarChart(
+                            entries = recentReversed.map { it.date to it.screenOnMinutes },
+                        )
+                    }
+                }
+            }
+
+            item {
+                DaylightSectionHeader(
+                    title = "Applications",
+                    subtitle = "Foreground duration per app is tracked separately from total screen-on time.",
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+
+            if (uiState.appUsages.isEmpty()) {
+                item {
+                    EmptyStateCard(
+                        icon = Icons.Outlined.Apps,
+                        title = "No application usage",
+                        message = if (uiState.hasUsageAccess) {
+                            val selectedLabel = DaylightFormatters.formatShortDateLabel(uiState.selectedDate, today)
+                            "No user-facing app usage recorded for $selectedLabel."
+                        } else {
+                            "Enable Usage Access so Daylight can retrieve local app durations."
                         },
                     )
                 }
-            }
-        }
-
-        // Clean hairline-divided Summary Block
-        item {
-            val selected = uiState.selectedDayUsage
-            DaylightGroupedSection(modifier = Modifier.padding(bottom = 16.dp)) {
-                DaylightKeyValueRow(
-                    label = "Night usage (11 PM to 6 AM)",
-                    value = if (selected != null) DaylightFormatters.formatDuration(uiState.nightTimeMinutes) else "No data",
-                    valueColor = if (selected != null) colors.textPrimary else colors.textMuted,
-                )
-                DaylightDivider()
-                DaylightKeyValueRow(
-                    label = "7-day daily average",
-                    supportingText = if (uiState.weeklyAverageMinutes == null) "Needs 2+ days of history" else null,
-                    value = uiState.weeklyAverageMinutes?.let {
-                        DaylightFormatters.formatDuration(it)
-                    } ?: "Insufficient data",
-                    valueColor = if (uiState.weeklyAverageMinutes != null) colors.textPrimary else colors.textMuted,
-                )
-                DaylightDivider()
-                DaylightKeyValueRow(
-                    label = "30-day total",
-                    value = uiState.monthlyTotalMinutes?.let {
-                        DaylightFormatters.formatDuration(it)
-                    } ?: "No data",
-                    valueColor = if (uiState.monthlyTotalMinutes != null) colors.textPrimary else colors.textMuted,
-                )
-            }
-        }
-
-        // Hourly Distribution Chart
-        if (uiState.hourlyUsages.isNotEmpty()) {
-            item {
-                DaylightCard(modifier = Modifier.padding(bottom = 16.dp)) {
-                    Text(
-                        text = "Hourly activity",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colors.textPrimary,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Tap any hour to inspect duration and unlocks",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HourlyUsageBarChart(hourlyUsages = uiState.hourlyUsages)
-                }
-            }
-        }
-
-        // 7-Day Trend Chart
-        if (uiState.availableHistory.size >= 2) {
-            item {
-                val recentReversed = uiState.availableHistory.take(7).reversed()
-                DaylightCard(modifier = Modifier.padding(bottom = 16.dp)) {
-                    Text(
-                        text = "Recent daily history",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colors.textPrimary,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    DailyTrendBarChart(
-                        entries = recentReversed.map { it.date to it.screenOnMinutes },
-                    )
-                }
-            }
-        }
-
-        // Application Usage List with virtualized rows
-        item {
-            DaylightSectionHeader(
-                title = "Applications",
-                subtitle = "Foreground duration per app is tracked separately from total screen-on time.",
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        }
-
-        if (uiState.appUsages.isEmpty()) {
-            item {
-                EmptyStateCard(
-                    icon = Icons.Outlined.Apps,
-                    title = "No application usage",
-                    message = if (uiState.hasUsageAccess) {
-                        val selectedLabel = DaylightFormatters.formatShortDateLabel(uiState.selectedDate, today)
-                        "No user-facing app usage recorded for $selectedLabel."
-                    } else {
-                        "Enable Usage Access so Daylight can retrieve local app durations."
-                    },
-                )
-            }
-        } else {
-            itemsIndexed(
-                items = uiState.appUsages,
-                key = { _, item -> item.entity.packageName },
-            ) { idx, item ->
-                DaylightVirtualizedGroupRow(
-                    index = idx,
-                    totalCount = uiState.appUsages.size,
-                ) {
-                    ApplicationUsageRow(
-                        displayName = item.metadata.displayName,
-                        packageName = item.entity.packageName,
-                        icon = item.metadata.icon,
-                        foregroundMinutes = item.entity.foregroundMinutes,
-                        percentageOfRecordedApps = item.percentageOfApps,
-                        onClick = { onOpenAppDetails(item.entity.packageName) },
-                    )
+            } else {
+                itemsIndexed(
+                    items = uiState.appUsages,
+                    key = { _, item -> item.entity.packageName },
+                ) { idx, item ->
+                    DaylightVirtualizedGroupRow(
+                        index = idx,
+                        totalCount = uiState.appUsages.size,
+                    ) {
+                        ApplicationUsageRow(
+                            displayName = item.metadata.displayName,
+                            packageName = item.entity.packageName,
+                            icon = item.metadata.icon,
+                            foregroundMinutes = item.entity.foregroundMinutes,
+                            percentageOfRecordedApps = item.percentageOfApps,
+                            onClick = { onOpenAppDetails(item.entity.packageName) },
+                        )
+                    }
                 }
             }
         }
@@ -356,138 +363,143 @@ fun AppDetailsScreen(
         onPauseOrDispose { }
     }
 
-    Scaffold(
-        containerColor = colors.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = uiState.metadata.displayName.ifBlank { "Application details" },
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.background,
-                    titleContentColor = colors.textPrimary,
-                    navigationIconContentColor = colors.textPrimary,
-                ),
-            )
-        },
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.Top,
-        ) {
-            item {
-                DaylightCard(modifier = Modifier.padding(bottom = 16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppIconBadge(
-                            icon = uiState.metadata.icon,
-                            displayName = uiState.metadata.displayName,
-                            packageName = uiState.packageName,
-                            size = 48.dp,
+    DaylightScreenBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = uiState.metadata.displayName.ifBlank { "Application details" },
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = colors.textPrimary,
+                        navigationIconContentColor = colors.textPrimary,
+                    ),
+                )
+            },
+        ) { innerPadding ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.Top,
+            ) {
+                item {
+                    DaylightHeroCard(
+                        accentColor = colors.primaryAccent,
+                        modifier = Modifier.padding(bottom = 16.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AppIconBadge(
+                                icon = uiState.metadata.icon,
+                                displayName = uiState.metadata.displayName,
+                                packageName = uiState.packageName,
+                                size = 48.dp,
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = uiState.metadata.displayName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = colors.textPrimary,
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = uiState.packageName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    DaylightGroupedSection(modifier = Modifier.padding(bottom = 16.dp)) {
+                        DaylightKeyValueRow(
+                            label = "Today",
+                            value = DaylightFormatters.formatDuration(uiState.todayMinutes),
+                        )
+                        DaylightDivider()
+                        DaylightKeyValueRow(
+                            label = "7-day total",
+                            value = DaylightFormatters.formatDuration(uiState.weeklyMinutes),
+                        )
+                        DaylightDivider()
+                        DaylightKeyValueRow(
+                            label = "30-day total",
+                            value = DaylightFormatters.formatDuration(uiState.monthlyMinutes),
+                        )
+                        DaylightDivider()
+                        DaylightKeyValueRow(
+                            label = "Active days recorded",
+                            value = "${uiState.activeDaysCount}d",
+                        )
+                    }
+                }
+
+                if (uiState.dailyHistory.size >= 2) {
+                    item {
+                        val trend = uiState.dailyHistory.take(7).reversed()
+                        DaylightCard(modifier = Modifier.padding(bottom = 16.dp)) {
                             Text(
-                                text = uiState.metadata.displayName,
-                                style = MaterialTheme.typography.titleLarge,
+                                text = "Recent usage trend",
+                                style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary,
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = uiState.packageName,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            Spacer(modifier = Modifier.height(10.dp))
+                            DailyTrendBarChart(
+                                entries = trend.map { it.date to it.foregroundMinutes },
                             )
                         }
                     }
                 }
-            }
 
-            item {
-                DaylightGroupedSection(modifier = Modifier.padding(bottom = 16.dp)) {
-                    DaylightKeyValueRow(
-                        label = "Today",
-                        value = DaylightFormatters.formatDuration(uiState.todayMinutes),
-                    )
-                    DaylightDivider()
-                    DaylightKeyValueRow(
-                        label = "7-day total",
-                        value = DaylightFormatters.formatDuration(uiState.weeklyMinutes),
-                    )
-                    DaylightDivider()
-                    DaylightKeyValueRow(
-                        label = "30-day total",
-                        value = DaylightFormatters.formatDuration(uiState.monthlyMinutes),
-                    )
-                    DaylightDivider()
-                    DaylightKeyValueRow(
-                        label = "Active days recorded",
-                        value = "${uiState.activeDaysCount}d",
-                    )
-                }
-            }
-
-            if (uiState.dailyHistory.size >= 2) {
-                item {
-                    val trend = uiState.dailyHistory.take(7).reversed()
-                    DaylightCard(modifier = Modifier.padding(bottom = 16.dp)) {
-                        Text(
-                            text = "Recent usage trend",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.textPrimary,
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        DailyTrendBarChart(
-                            entries = trend.map { it.date to it.foregroundMinutes },
+                if (uiState.dailyHistory.isEmpty()) {
+                    item {
+                        EmptyStateCard(
+                            icon = Icons.Outlined.Apps,
+                            title = "No historical app usage",
+                            message = "More daily records are needed before trends can be displayed.",
                         )
                     }
-                }
-            }
-
-            if (uiState.dailyHistory.isEmpty()) {
-                item {
-                    EmptyStateCard(
-                        icon = Icons.Outlined.Apps,
-                        title = "No historical app usage",
-                        message = "More daily records are needed before trends can be displayed.",
-                    )
-                }
-            } else {
-                item {
-                    DaylightSectionHeader(
-                        title = "Daily log",
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                }
-                itemsIndexed(
-                    items = uiState.dailyHistory,
-                    key = { _, row -> row.date },
-                ) { idx, row ->
-                    DaylightVirtualizedGroupRow(
-                        index = idx,
-                        totalCount = uiState.dailyHistory.size,
-                    ) {
-                        DaylightKeyValueRow(
-                            label = DaylightFormatters.formatShortDateLabel(row.date, today),
-                            supportingText = row.date,
-                            value = DaylightFormatters.formatDuration(row.foregroundMinutes),
-                            valueColor = colors.primaryAccent,
+                } else {
+                    item {
+                        DaylightSectionHeader(
+                            title = "Daily log",
+                            modifier = Modifier.padding(bottom = 8.dp),
                         )
+                    }
+                    itemsIndexed(
+                        items = uiState.dailyHistory,
+                        key = { _, row -> row.date },
+                    ) { idx, row ->
+                        DaylightVirtualizedGroupRow(
+                            index = idx,
+                            totalCount = uiState.dailyHistory.size,
+                        ) {
+                            DaylightKeyValueRow(
+                                label = DaylightFormatters.formatShortDateLabel(row.date, today),
+                                supportingText = row.date,
+                                value = DaylightFormatters.formatDuration(row.foregroundMinutes),
+                                valueColor = colors.textPrimary,
+                            )
+                        }
                     }
                 }
             }

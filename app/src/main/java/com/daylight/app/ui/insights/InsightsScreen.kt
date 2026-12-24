@@ -1,6 +1,5 @@
 package com.daylight.app.ui.insights
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,6 +36,7 @@ import com.daylight.app.domain.insights.InsightsEngine
 import com.daylight.app.system.usage.PackageMetadataResolver
 import com.daylight.app.ui.components.DaylightDivider
 import com.daylight.app.ui.components.DaylightGroupedSection
+import com.daylight.app.ui.components.DaylightScreenBackground
 import com.daylight.app.ui.components.DaylightSectionHeader
 import com.daylight.app.ui.components.EmptyStateCard
 import com.daylight.app.ui.theme.LocalDaylightColors
@@ -127,18 +127,17 @@ fun InsightsScreen(
     val available = uiState.insights.filter { it.isAvailable }
     val pending = uiState.insights.filter { !it.isAvailable }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.background),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = topInset + 16.dp,
-            bottom = 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    DaylightScreenBackground {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topInset + 16.dp,
+                bottom = 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -242,6 +241,7 @@ fun InsightsScreen(
                     }
                 }
             }
+        }
         }
     }
 }

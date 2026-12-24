@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -60,8 +61,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         setContent {
             val viewModel: MainViewModel = hiltViewModel()
@@ -69,7 +70,23 @@ class MainActivity : ComponentActivity() {
 
             val activeTheme = when (val current = state) {
                 is MainUiState.Ready -> current.themeMode
-                MainUiState.Loading -> ThemeMode.MIDNIGHT_SLATE
+                MainUiState.Loading -> ThemeMode.CLOUD_MIST
+            }
+            val isLightTheme = activeTheme == ThemeMode.CLOUD_MIST
+
+            LaunchedEffect(isLightTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isLightTheme) {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (isLightTheme) {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    },
+                )
             }
 
             DaylightTheme(themeMode = activeTheme) {

@@ -219,6 +219,6 @@ class DaylightDatabaseTest {
         val summaryAfterClear = dataManagement.observeLocalDataSummary().first()
         assertEquals(0, summaryAfterClear.totalRecords)
         assertTrue(prefsRepo.preferencesFlow.first().onboardingCompleted)
-        assertEquals(ThemeMode.MIDNIGHT_SLATE, prefsRepo.preferencesFlow.first().themeMode)
+        assertEquals(ThemeMode.CLOUD_MIST, prefsRepo.preferencesFlow.first().themeMode)
     }
 }

@@ -42,8 +42,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -179,10 +181,10 @@ fun ProportionalAppBreakdownBar(
 ) {
     val colors = LocalDaylightColors.current
     val palette = listOf(
+        colors.buttonPrimaryContainer,
         colors.primaryAccent,
         colors.sleepAccent,
-        colors.textSecondary,
-        colors.cardElevated,
+        colors.barInactive,
     )
     val total = segments.sumOf { it.second }.coerceAtLeast(1)
 
@@ -192,7 +194,7 @@ fun ProportionalAppBreakdownBar(
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp))
-                .background(colors.secondaryBackground),
+                .background(colors.cardElevated),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             segments.forEachIndexed { idx, (_, mins) ->
@@ -233,7 +235,7 @@ fun ProportionalAppBreakdownBar(
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = DaylightFormatters.formatDuration(mins),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                         color = colors.textPrimary,
                         maxLines = 1,
                     )
@@ -259,7 +261,7 @@ fun ApplicationUsageRow(
             .fillMaxWidth()
             .defaultMinSize(minHeight = 60.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppIconBadge(
@@ -297,7 +299,7 @@ fun ApplicationUsageRow(
             ) {
                 DaylightProgressIndicator(
                     progress = percentageOfRecordedApps / 100f,
-                    color = colors.primaryAccent,
+                    color = if (colors.isDark) colors.primaryAccent else colors.buttonPrimaryContainer,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(modifier = Modifier.width(10.dp))
@@ -351,11 +353,8 @@ fun HourlyUsageBarChart(
                     color = colors.textSecondary,
                     maxLines = 1,
                 )
-                Text(
+                DaylightCalloutBadge(
                     text = "${DaylightFormatters.formatDuration(activeInfo.screenOnMinutes)}, ${activeInfo.unlockCount} unlocks",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.primaryAccent,
-                    maxLines = 1,
                 )
             }
         }
@@ -388,15 +387,17 @@ fun HourlyUsageBarChart(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
+                val selectedDayColor = if (colors.isDark) colors.primaryAccent else colors.buttonPrimaryContainer
+                val selectedNightColor = colors.sleepAccent
                 byHour.forEach { entry ->
                     val isNight = entry.hourOfDay == 23 || entry.hourOfDay in 0..5
                     val isSelected = selectedHour == entry.hourOfDay
                     val barColor = when {
                         entry.screenOnMinutes == 0 -> colors.cardBorder
-                        isSelected && isNight -> colors.sleepAccent
-                        isSelected -> colors.primaryAccent
+                        isSelected && isNight -> selectedNightColor
+                        isSelected -> selectedDayColor
                         isNight -> colors.sleepAccent.copy(alpha = 0.35f)
-                        else -> colors.primaryAccent.copy(alpha = 0.38f)
+                        else -> colors.barInactive
                     }
                     val fraction = if (entry.screenOnMinutes > 0) {
                         (entry.screenOnMinutes.toFloat() / maxMinutes.toFloat()).coerceIn(0.06f, 1f)
@@ -427,7 +428,7 @@ fun HourlyUsageBarChart(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .fillMaxHeight(fraction)
-                                .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
+                                .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
                                 .background(barColor),
                         )
                     }
@@ -451,13 +452,22 @@ fun HourlyUsageBarChart(
     }
 }
 
+/**
+ * Smooth Zenvest-style Bezier trend curve with soft vertical gradient fill, active focus
+ * crosshair + dot marker, floating pill badge, and accessible column hit targets.
+ */
 @Composable
 fun DailyTrendBarChart(
     entries: List<Pair<String, Int>>,
     modifier: Modifier = Modifier,
-    accentColor: Color = LocalDaylightColors.current.primaryAccent,
+    accentColor: Color = LocalDaylightColors.current.buttonPrimaryContainer,
 ) {
     val colors = LocalDaylightColors.current
+    val strokeTint = if (colors.isDark && accentColor == colors.buttonPrimaryContainer) {
+        colors.primaryAccent
+    } else {
+        accentColor
+    }
     val maxVal = remember(entries) {
         max(15, entries.maxOfOrNull { it.second } ?: 15)
     }
@@ -488,15 +498,12 @@ fun DailyTrendBarChart(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
+                DaylightCalloutBadge(
                     text = if (selectedEntry.second > 0) {
                         DaylightFormatters.formatDuration(selectedEntry.second)
                     } else {
                         "0m"
                     },
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (selectedEntry.second > 0) accentColor else colors.textMuted,
-                    maxLines = 1,
                 )
             }
         }
@@ -504,7 +511,7 @@ fun DailyTrendBarChart(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(104.dp),
+                .height(112.dp),
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 val midY = size.height * 0.5f
@@ -520,30 +527,86 @@ fun DailyTrendBarChart(
                     end = Offset(size.width, size.height),
                     strokeWidth = 1.dp.toPx(),
                 )
+
+                if (entries.size >= 2) {
+                    val stepW = size.width / entries.size.toFloat()
+                    val topPad = 10.dp.toPx()
+                    val usableH = (size.height - topPad).coerceAtLeast(1f)
+                    val points = entries.mapIndexed { idx, (_, mins) ->
+                        val x = stepW * (idx + 0.5f)
+                        val norm = (mins.toFloat() / maxVal.toFloat()).coerceIn(0f, 1f)
+                        val y = size.height - norm * usableH
+                        Offset(x, y)
+                    }
+
+                    val curvePath = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        for (i in 0 until points.lastIndex) {
+                            val p0 = points[i]
+                            val p1 = points[i + 1]
+                            val ctrlX = (p0.x + p1.x) / 2f
+                            cubicTo(ctrlX, p0.y, ctrlX, p1.y, p1.x, p1.y)
+                        }
+                    }
+
+                    val fillPath = Path().apply {
+                        addPath(curvePath)
+                        lineTo(points.last().x, size.height)
+                        lineTo(points.first().x, size.height)
+                        close()
+                    }
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                colors.atmosphereBloomSky.copy(alpha = if (colors.isDark) 0.25f else 0.42f),
+                                Color.Transparent,
+                            ),
+                        ),
+                    )
+                    drawPath(
+                        path = curvePath,
+                        color = strokeTint,
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                    )
+
+                    val activePoint = points.getOrNull(selectedIndex)
+                    if (activePoint != null) {
+                        drawLine(
+                            color = strokeTint.copy(alpha = 0.45f),
+                            start = Offset(activePoint.x, activePoint.y),
+                            end = Offset(activePoint.x, size.height),
+                            strokeWidth = 1.dp.toPx(),
+                        )
+                        drawCircle(
+                            color = colors.sheetSurface,
+                            radius = 5.5.dp.toPx(),
+                            center = activePoint,
+                        )
+                        drawCircle(
+                            color = strokeTint,
+                            radius = 3.5.dp.toPx(),
+                            center = activePoint,
+                        )
+                    }
+                } else if (entries.size == 1) {
+                    val x = size.width / 2f
+                    val y = size.height * 0.5f
+                    drawCircle(color = strokeTint, radius = 4.dp.toPx(), center = Offset(x, y))
+                }
             }
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 val barDateFormatter = trendReadoutFormatter()
                 entries.forEachIndexed { idx, (rawDate, mins) ->
                     val isSelected = idx == selectedIndex
                     val barDateLabel = runCatching { LocalDate.parse(rawDate).format(barDateFormatter) }
                         .getOrElse { rawDate }
-                    val fraction = if (mins > 0) {
-                        (mins.toFloat() / maxVal.toFloat()).coerceIn(0.08f, 1f)
-                    } else {
-                        0.03f
-                    }
-                    val barColor = when {
-                        mins <= 0 -> colors.cardBorder
-                        isSelected -> accentColor
-                        else -> accentColor.copy(alpha = 0.35f)
-                    }
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -557,16 +620,7 @@ fun DailyTrendBarChart(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                             ) { selectedIndex = idx },
-                        contentAlignment = Alignment.BottomCenter,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.58f)
-                                .fillMaxHeight(fraction)
-                                .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                .background(barColor),
-                        )
-                    }
+                    )
                 }
             }
         }
@@ -597,7 +651,7 @@ fun DailyTrendBarChart(
                             Text(
                                 text = parsedDate.dayOfMonth.toString(),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) accentColor else colors.textSecondary,
+                                color = if (isSelected) colors.textPrimary else colors.textSecondary,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
                             )
@@ -605,7 +659,7 @@ fun DailyTrendBarChart(
                             Text(
                                 text = rawLabel,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) accentColor else colors.textSecondary,
+                                color = if (isSelected) colors.textPrimary else colors.textSecondary,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

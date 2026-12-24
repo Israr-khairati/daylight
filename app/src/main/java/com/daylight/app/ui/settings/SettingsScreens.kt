@@ -144,8 +144,12 @@ fun SettingsScreen(
             item {
                 OutlinedButton(
                     onClick = onReplayOnboarding,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(50),
                     border = BorderStroke(1.dp, colors.cardBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = colors.sheetSurface,
+                        contentColor = colors.textPrimary,
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp),
@@ -320,10 +324,10 @@ fun PreferencesScreen(
                                         color = colors.textPrimary,
                                     )
                                     Text(
-                                        text = if (mode == ThemeMode.MIDNIGHT_SLATE) {
-                                            "Deep slate surface (#0B1018)"
-                                        } else {
-                                            "True black (#000000) for AMOLED displays"
+                                        text = when (mode) {
+                                            ThemeMode.CLOUD_MIST -> "Soft sky mist & frosted pearl cards (Default)"
+                                            ThemeMode.MIDNIGHT_SLATE -> "Deep slate surface (#0B1018)"
+                                            ThemeMode.AMOLED_BLACK -> "True black (#000000) for AMOLED displays"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary,
@@ -533,11 +537,11 @@ fun NotesManagementScreen(
                         Button(
                             onClick = viewModel::saveNote,
                             enabled = uiState.noteContentDraft.isNotBlank(),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.textPrimary,
-                                contentColor = colors.background,
+                                containerColor = colors.buttonPrimaryContainer,
+                                contentColor = colors.buttonPrimaryContent,
                             ),
                         ) {
                             Text(if (uiState.editingNoteId == null) "Save note" else "Update note")
@@ -629,30 +633,32 @@ fun SettingsScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val colors = LocalDaylightColors.current
-    Scaffold(
-        containerColor = colors.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.background,
-                    titleContentColor = colors.textPrimary,
-                    navigationIconContentColor = colors.textPrimary,
-                ),
-            )
-        },
-        content = content,
-    )
+    com.daylight.app.ui.components.DaylightScreenBackground {
+        Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = colors.atmosphereTop.copy(alpha = 0.92f),
+                        titleContentColor = colors.textPrimary,
+                        navigationIconContentColor = colors.textPrimary,
+                    ),
+                )
+            },
+            content = content,
+        )
+    }
 }
 
 @Composable

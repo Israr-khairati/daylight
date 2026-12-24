@@ -1,18 +1,19 @@
 package com.daylight.app.core.preferences
 
 enum class ThemeMode(val storageValue: String, val displayName: String) {
+    CLOUD_MIST("CLOUD_MIST", "Cloud Mist"),
     MIDNIGHT_SLATE("MIDNIGHT_SLATE", "Midnight Slate"),
     AMOLED_BLACK("AMOLED_BLACK", "True Black AMOLED"),
     ;
 
     companion object {
         fun fromStorage(value: String?): ThemeMode =
-            entries.firstOrNull { it.storageValue == value } ?: MIDNIGHT_SLATE
+            entries.firstOrNull { it.storageValue == value } ?: CLOUD_MIST
     }
 }
 
 data class DaylightPreferences(
-    val themeMode: ThemeMode = ThemeMode.MIDNIGHT_SLATE,
+    val themeMode: ThemeMode = ThemeMode.CLOUD_MIST,
     val onboardingCompleted: Boolean = false,
     val dailyScreenTimeGoalMinutes: Int? = null,
     val preferredSleepGoalMinutes: Int? = null,

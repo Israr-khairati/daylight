@@ -36,7 +36,7 @@ class UserPreferencesRepositoryTest {
         val repo = createRepo()
         val prefs = repo.preferencesFlow.first()
 
-        assertEquals(ThemeMode.MIDNIGHT_SLATE, prefs.themeMode)
+        assertEquals(ThemeMode.CLOUD_MIST, prefs.themeMode)
         assertFalse(prefs.onboardingCompleted)
         assertNull(prefs.dailyScreenTimeGoalMinutes)
         assertNull(prefs.preferredSleepGoalMinutes)
@@ -85,7 +85,7 @@ class UserPreferencesRepositoryTest {
         )
 
         val recovered = repo.preferencesFlow.first()
-        assertEquals(ThemeMode.MIDNIGHT_SLATE, recovered.themeMode)
+        assertEquals(ThemeMode.CLOUD_MIST, recovered.themeMode)
 
         repo.setThemeMode(ThemeMode.AMOLED_BLACK)
         repo.setOnboardingCompleted(true)

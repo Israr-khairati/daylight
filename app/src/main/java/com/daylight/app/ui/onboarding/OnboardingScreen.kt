@@ -77,13 +77,13 @@ fun OnboardingScreen(
         onPauseOrDispose { }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.background)
-            .safeDrawingPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-    ) {
+    com.daylight.app.ui.components.DaylightScreenBackground {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -97,7 +97,7 @@ fun OnboardingScreen(
                         .height(3.dp)
                         .clip(RoundedCornerShape(2.dp))
                         .background(
-                            if (active) colors.primaryAccent else colors.cardElevated,
+                            if (active) colors.buttonPrimaryContainer else colors.barInactive,
                         ),
                 )
             }
@@ -175,11 +175,11 @@ fun OnboardingScreen(
                 }
                 Button(
                     onClick = viewModel::nextStep,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.textPrimary,
-                        contentColor = colors.background,
+                        containerColor = colors.buttonPrimaryContainer,
+                        contentColor = colors.buttonPrimaryContent,
                     ),
                 ) {
                     Text(
@@ -191,11 +191,11 @@ fun OnboardingScreen(
             } else {
                 Button(
                     onClick = { viewModel.completeOnboarding(onFinished) },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.textPrimary,
-                        contentColor = colors.background,
+                        containerColor = colors.buttonPrimaryContainer,
+                        contentColor = colors.buttonPrimaryContent,
                     ),
                 ) {
                     Text(
@@ -205,6 +205,7 @@ fun OnboardingScreen(
                     )
                 }
             }
+        }
         }
     }
 }
@@ -324,10 +325,10 @@ private fun UsageAccessStep(
             Spacer(modifier = Modifier.height(14.dp))
             Button(
                 onClick = onOpenUsageSettings,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.textPrimary,
-                    contentColor = colors.background,
+                    containerColor = colors.buttonPrimaryContainer,
+                    contentColor = colors.buttonPrimaryContent,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -343,7 +344,7 @@ private fun UsageAccessStep(
         Surface(
             onClick = onToggleRestrictedHelp,
             shape = RoundedCornerShape(14.dp),
-            color = colors.secondaryBackground,
+            color = colors.sheetSurface,
             border = BorderStroke(1.dp, colors.cardBorder),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -376,9 +377,12 @@ private fun UsageAccessStep(
                         Spacer(modifier = Modifier.height(12.dp))
                         OutlinedButton(
                             onClick = onOpenAppDetails,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(50),
                             border = BorderStroke(1.dp, colors.cardBorder),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primaryAccent),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = colors.sheetSurface,
+                                contentColor = colors.textPrimary,
+                            ),
                         ) {
                             Text("Open App Info")
                         }

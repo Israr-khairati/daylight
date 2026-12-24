@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,12 +89,7 @@ fun SleepDurationBarChart(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = durationText,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                    color = if (activeEntry.second > 0) colors.sleepAccent else colors.textMuted,
-                    maxLines = 1,
-                )
+                DaylightCalloutBadge(text = durationText)
             }
         }
 
@@ -105,7 +99,6 @@ fun SleepDurationBarChart(
                 .height(132.dp),
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
-                // Muted baseline + mid guide lines
                 val midY = size.height * 0.5f
                 drawLine(
                     color = colors.cardBorder,
@@ -122,7 +115,7 @@ fun SleepDurationBarChart(
                 if (goalMinutes != null && goalMinutes > 0) {
                     val goalY = size.height - ((goalMinutes.toFloat() / maxMinutes.toFloat()) * size.height)
                     drawLine(
-                        color = colors.primaryAccent.copy(alpha = 0.65f),
+                        color = colors.sleepAccent.copy(alpha = 0.72f),
                         start = Offset(0f, goalY),
                         end = Offset(size.width, goalY),
                         strokeWidth = 1.5.dp.toPx(),
@@ -151,12 +144,13 @@ fun SleepDurationBarChart(
                     val fraction = if (mins > 0) {
                         (mins.toFloat() / maxMinutes.toFloat()).coerceIn(0.08f, 1f)
                     } else {
-                        0.03f
+                        0.04f
                     }
+                    val activeBarColor = if (colors.isDark) colors.sleepAccent else colors.buttonPrimaryContainer
                     val barColor = when {
                         mins <= 0 -> colors.cardBorder
-                        isSelected -> colors.sleepAccent
-                        else -> colors.sleepAccent.copy(alpha = 0.35f)
+                        isSelected -> activeBarColor
+                        else -> colors.barInactive
                     }
                     Box(
                         modifier = Modifier
@@ -175,9 +169,9 @@ fun SleepDurationBarChart(
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(0.62f)
+                                .fillMaxWidth(0.52f)
                                 .fillMaxHeight(fraction)
-                                .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
                                 .background(barColor),
                         )
                     }
@@ -211,7 +205,7 @@ fun SleepDurationBarChart(
                             Text(
                                 text = parsedDate.dayOfMonth.toString(),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) colors.sleepAccent else colors.textSecondary,
+                                color = if (isSelected) colors.textPrimary else colors.textSecondary,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
                             )
@@ -219,7 +213,7 @@ fun SleepDurationBarChart(
                             Text(
                                 text = rawLabel,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) colors.sleepAccent else colors.textSecondary,
+                                color = if (isSelected) colors.textPrimary else colors.textSecondary,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -239,13 +233,14 @@ fun SleepTimelineIndicator(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalDaylightColors.current
+    val trackColor = if (colors.isDark) colors.sleepAccent else colors.buttonPrimaryContainer
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(6.dp),
     ) {
         drawRoundRect(
-            color = colors.sleepAccent,
+            color = trackColor,
             topLeft = Offset.Zero,
             size = Size(size.width, size.height),
             cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
