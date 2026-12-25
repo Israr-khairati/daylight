@@ -272,6 +272,7 @@ class SleepSyncAndWorkerTest {
             }
         }
 
+        (context.applicationContext as? DaylightApplication)?.startupWorkSyncJob?.join()
         WorkManagerTestInitHelper.initializeTestWorkManager(
             context,
             Configuration.Builder()

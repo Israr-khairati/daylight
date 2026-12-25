@@ -51,6 +51,7 @@ class OfflineManifestAndWorkManagerTest {
     @Test
     fun workManager_initializesSafelyWithoutAccessNetworkState() = runTest {
         val context: Context = ApplicationProvider.getApplicationContext()
+        (context.applicationContext as? DaylightApplication)?.startupWorkSyncJob?.join()
         WorkManagerTestInitHelper.initializeTestWorkManager(
             context,
             Configuration.Builder().build(),

@@ -184,6 +184,40 @@ class ComposeOnboardingAndThemeTest {
     }
 
     @Test
+    fun settingsScreen_showsOfflineUpdatesAndReleasesRow() {
+        val fakePrefs = FakeUserPreferencesRepository()
+        val settingsViewModel = SettingsViewModel(
+            preferencesRepository = fakePrefs,
+            permissionChecker = FakePermissionChecker(),
+            personalNoteRepository = FakePersonalNoteRepository(),
+            backgroundSyncScheduler = object : com.daylight.app.workers.BackgroundSyncScheduler {
+                override fun syncSchedule(enabled: Boolean) = Unit
+            },
+        )
+
+        composeRule.setContent {
+            DaylightTheme {
+                com.daylight.app.ui.settings.SettingsScreen(
+                    onBack = {},
+                    onOpenGoals = {},
+                    onOpenPreferences = {},
+                    onOpenNotifications = {},
+                    onOpenNotes = {},
+                    onOpenPrivacy = {},
+                    onOpenDiagnostics = {},
+                    onReplayOnboarding = {},
+                    viewModel = settingsViewModel,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Updates & releases").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("opens browser / Obtainium", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun sleepScreen_andHeroComponentsRenderWithoutErrorsInAmoledBlack() {
         val zone = ZoneId.of("UTC")
         val wake = ZonedDateTime.of(2026, 12, 23, 7, 0, 0, 0, zone).toInstant().toEpochMilli()

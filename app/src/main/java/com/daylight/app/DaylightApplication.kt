@@ -9,6 +9,7 @@ import com.daylight.app.workers.DaylightWorkScheduler
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -31,6 +32,10 @@ class DaylightApplication : Application(), Configuration.Provider {
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    @Volatile
+    var startupWorkSyncJob: Job? = null
+        private set
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -39,7 +44,7 @@ class DaylightApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         localNotificationHelper.ensureChannelsCreated()
-        applicationScope.launch {
+        startupWorkSyncJob = applicationScope.launch {
             val enabled = runCatching {
                 preferencesRepository.preferencesFlow.first().backgroundSyncEnabled
             }.getOrDefault(false)

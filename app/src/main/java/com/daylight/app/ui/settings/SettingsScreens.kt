@@ -1,6 +1,8 @@
 package com.daylight.app.ui.settings
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.daylight.app.BuildConfig
 import com.daylight.app.core.preferences.ThemeMode
 import com.daylight.app.core.utilities.DaylightFormatters
 import com.daylight.app.ui.components.DaylightCard
@@ -85,6 +89,7 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalDaylightColors.current
+    val context = LocalContext.current
 
     SettingsScaffold(title = "Settings", onBack = onBack) { padding ->
         LazyColumn(
@@ -137,6 +142,22 @@ fun SettingsScreen(
                         title = "Diagnostics",
                         subtitle = "Permission, battery, and reconciliation status",
                         onClick = onOpenDiagnostics,
+                    )
+                    DaylightDivider()
+                    SettingsListRow(
+                        icon = Icons.Outlined.SystemUpdate,
+                        title = "Updates & releases",
+                        subtitle = "v${BuildConfig.VERSION_NAME} (app stays offline, opens browser / Obtainium)",
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://github.com/Israr-khairati/daylight/releases/latest"),
+                                    ),
+                                )
+                            }
+                        },
                     )
                 }
             }
