@@ -10,6 +10,16 @@
 
 ---
 
+## Screenshots
+
+| Brand & Rhythm | Offline by Design | Sleep Estimation |
+| :---: | :---: | :---: |
+| ![Daylight hero showcase](docs/screenshots/01-hero.jpg) | ![0 Internet Access offline showcase](docs/screenshots/02-offline-metric.jpg) | ![Automatic sleep estimates showcase](docs/screenshots/03-sleep-estimates.jpg) |
+| **Daily Habits** | **Privacy & Themes** | **Trends & Goals** |
+| ![Track screen habits showcase](docs/screenshots/04-screen-habits.jpg) | ![Private by default showcase](docs/screenshots/05-privacy.jpg) | ![Spot trends cleanly showcase](docs/screenshots/06-trends.jpg) |
+
+---
+
 ## Download, Install & OTA Updates
 
 1. **Direct Download:** Open the [Latest GitHub Release](https://github.com/Israr-khairati/daylight/releases/latest) on Android and tap `Daylight-v1.0.7-release.apk`.
