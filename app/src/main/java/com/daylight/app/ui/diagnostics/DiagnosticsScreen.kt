@@ -30,12 +30,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.daylight.app.R
 import com.daylight.app.core.permissions.DaylightPermissionState
 import com.daylight.app.core.permissions.PermissionChecker
 import com.daylight.app.core.preferences.DaylightPreferences
@@ -177,7 +180,7 @@ fun DiagnosticsScreen(
 
     val latestError = uiState.recentLogs.firstOrNull { !it.errorMessage.isNullOrBlank() }?.errorMessage
 
-    SettingsScaffold(title = "Diagnostics", onBack = onBack) { padding ->
+    SettingsScaffold(title = stringResource(R.string.diagnostics_title), onBack = onBack) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -190,16 +193,20 @@ fun DiagnosticsScreen(
                 DaylightCard {
                     Text(
                         text = if (uiState.permissionState.hasUsageAccess) {
-                            "${uiState.summary.screenEventCount} raw events indexed locally"
+                            pluralStringResource(
+                                R.plurals.diagnostics_events_indexed,
+                                uiState.summary.screenEventCount,
+                                uiState.summary.screenEventCount,
+                            )
                         } else {
-                            "Usage Access permission required"
+                            stringResource(R.string.diagnostics_usage_required)
                         },
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.textPrimary,
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Reconciliation ingests recent Android UsageEvents and updates local sleep and usage summaries.",
+                        text = stringResource(R.string.diagnostics_reconciliation_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary,
                     )
@@ -216,7 +223,15 @@ fun DiagnosticsScreen(
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp),
                     ) {
-                        Text(if (uiState.isSyncingNow) "Reconciling local history..." else "Run reconciliation now")
+                        Text(
+                            stringResource(
+                                if (uiState.isSyncingNow) {
+                                    R.string.diagnostics_reconciling
+                                } else {
+                                    R.string.diagnostics_run_now
+                                },
+                            ),
+                        )
                     }
                 }
             }
@@ -224,41 +239,53 @@ fun DiagnosticsScreen(
             item {
                 DaylightGroupedSection {
                     DiagnosticRow(
-                        label = "Usage Access status",
-                        value = if (uiState.permissionState.hasUsageAccess) "Granted" else "Not granted",
+                        label = stringResource(R.string.diagnostics_usage_access_status),
+                        value = stringResource(
+                            if (uiState.permissionState.hasUsageAccess) {
+                                R.string.diagnostics_granted
+                            } else {
+                                R.string.diagnostics_not_granted
+                            },
+                        ),
                         valueColor = if (uiState.permissionState.hasUsageAccess) colors.positiveAccent else colors.warning,
                     )
                     DaylightDivider()
                     DiagnosticRow(
-                        label = "Notification permission",
+                        label = stringResource(R.string.diagnostics_notification_permission),
                         value = if (uiState.permissionState.hasNotificationPermission) {
-                            if (uiState.permissionState.requiresRuntimeNotificationPermission) "Granted (Android 13+)" else "Allowed"
+                            stringResource(
+                                if (uiState.permissionState.requiresRuntimeNotificationPermission) {
+                                    R.string.diagnostics_granted_android13
+                                } else {
+                                    R.string.diagnostics_allowed
+                                },
+                            )
                         } else {
-                            "Not granted"
+                            stringResource(R.string.diagnostics_not_granted)
                         },
                         valueColor = if (uiState.permissionState.hasNotificationPermission) colors.primaryAccent else colors.textSecondary,
                     )
                     DaylightDivider()
                     DiagnosticRow(
-                        label = "Last successful processing",
+                        label = stringResource(R.string.diagnostics_last_processing),
                         value = uiState.preferences.lastProcessedTimestamp?.let {
                             DaylightFormatters.formatTimestamp(it)
-                        } ?: "Never processed yet",
+                        } ?: stringResource(R.string.diagnostics_never_processed),
                     )
                     DaylightDivider()
                     DiagnosticRow(
-                        label = "Last event retrieval",
+                        label = stringResource(R.string.diagnostics_last_retrieval),
                         value = uiState.preferences.lastEventRetrievalTimestamp?.let {
                             DaylightFormatters.formatTimestamp(it)
-                        } ?: "No retrieval run yet",
+                        } ?: stringResource(R.string.diagnostics_no_retrieval),
                     )
                     DaylightDivider()
                     DiagnosticRow(
-                        label = "Background work",
+                        label = stringResource(R.string.diagnostics_background_work),
                         value = if (uiState.preferences.backgroundSyncEnabled) {
                             uiState.workStatus.stateLabel
                         } else {
-                            "Disabled (0% background mode)"
+                            stringResource(R.string.diagnostics_background_disabled)
                         },
                         valueColor = if (uiState.preferences.backgroundSyncEnabled && !uiState.workStatus.isWorkManagerAvailable) {
                             colors.error
@@ -268,40 +295,66 @@ fun DiagnosticsScreen(
                     )
                     DaylightDivider()
                     val availability = if (uiState.summary.screenEventCount > 0 && uiState.earliestEventTimestamp != null) {
-                        "${uiState.summary.screenEventCount} events (earliest ${DaylightFormatters.formatTimestamp(uiState.earliestEventTimestamp!!)})"
+                        pluralStringResource(
+                            R.plurals.diagnostics_availability_summary,
+                            uiState.summary.screenEventCount,
+                            uiState.summary.screenEventCount,
+                            DaylightFormatters.formatTimestamp(uiState.earliestEventTimestamp!!),
+                        )
                     } else {
-                        "No historical events ingested yet"
+                        stringResource(R.string.diagnostics_no_historical_events)
                     }
                     DiagnosticRow(
-                        label = "Historical data availability",
+                        label = stringResource(R.string.diagnostics_historical_availability),
                         value = availability,
                     )
                     DaylightDivider()
+                    val completenessSummary = when {
+                        !uiState.permissionState.hasUsageAccess ->
+                            stringResource(R.string.diagnostics_incomplete_missing_access)
+                        uiState.summary.dailyUsageCount == 0 && uiState.summary.sleepSessionCount == 0 ->
+                            stringResource(R.string.diagnostics_no_analysed_days)
+                        else -> {
+                            val usageDaysText = pluralStringResource(
+                                R.plurals.diagnostics_usage_days_count,
+                                uiState.summary.dailyUsageCount,
+                                uiState.summary.dailyUsageCount,
+                            )
+                            val sleepSessionsText = pluralStringResource(
+                                R.plurals.diagnostics_sleep_sessions_count,
+                                uiState.summary.sleepSessionCount,
+                                uiState.summary.sleepSessionCount,
+                            )
+                            stringResource(
+                                R.string.diagnostics_completeness_counts,
+                                usageDaysText,
+                                sleepSessionsText,
+                            )
+                        }
+                    }
                     DiagnosticRow(
-                        label = "Data completeness",
-                        value = when {
-                            !uiState.permissionState.hasUsageAccess -> "Incomplete (Usage Access missing)"
-                            uiState.summary.dailyUsageCount == 0 && uiState.summary.sleepSessionCount == 0 -> "No analysed days yet"
-                            else -> "${uiState.summary.dailyUsageCount} usage days, ${uiState.summary.sleepSessionCount} sleep sessions"
-                        },
+                        label = stringResource(R.string.diagnostics_data_completeness),
+                        value = completenessSummary,
                     )
                     DaylightDivider()
                     DiagnosticRow(
-                        label = "Last processing error",
-                        value = latestError ?: "None recorded",
+                        label = stringResource(R.string.diagnostics_last_error),
+                        value = latestError ?: stringResource(R.string.diagnostics_none_recorded),
                         valueColor = if (latestError != null) colors.error else colors.textSecondary,
                     )
                     DaylightDivider()
+                    val batteryUnavailable = stringResource(R.string.diagnostics_unavailable)
+                    val batteryLevelText = uiState.batterySnapshot.levelPercent?.let {
+                        stringResource(R.string.common_percent_value, it)
+                    } ?: batteryUnavailable
+                    val batteryStateSuffix = when (uiState.batterySnapshot.isCharging) {
+                        true -> " (${stringResource(R.string.common_charging)})"
+                        false -> " (${stringResource(R.string.common_discharging)})"
+                        null -> ""
+                    }
                     DiagnosticRow(
-                        label = "Battery snapshot",
-                        value = buildString {
-                            append(uiState.batterySnapshot.levelPercent?.let { "$it%" } ?: "Unavailable")
-                            when (uiState.batterySnapshot.isCharging) {
-                                true -> append(" (Charging)")
-                                false -> append(" (Discharging)")
-                                null -> Unit
-                            }
-                        },
+                        label = stringResource(R.string.diagnostics_battery_snapshot),
+                        value = batteryLevelText + batteryStateSuffix,
                     )
                 }
             }
@@ -314,7 +367,7 @@ fun DiagnosticsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "OnePlus Nord 4 / OxygenOS power tips",
+                            text = stringResource(R.string.diagnostics_oneplus_tips_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = colors.textPrimary,
                             modifier = Modifier.weight(1f),
@@ -329,7 +382,7 @@ fun DiagnosticsScreen(
                         Column {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "By default Daylight never wakes in background (0% idle power) and parses Android UsageEvents whenever you open it. Bedtime battery is captured automatically when Daylight was opened before sleeping, or enable Periodic background sync in Settings -> Preferences for unattended 45m checkpoints.",
+                                text = stringResource(R.string.diagnostics_oneplus_tips_body),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                             )
@@ -343,7 +396,7 @@ fun DiagnosticsScreen(
                                     contentColor = colors.textPrimary,
                                 ),
                             ) {
-                                Text("Open App Info", color = colors.textPrimary)
+                                Text(stringResource(R.string.common_open_app_info), color = colors.textPrimary)
                             }
                         }
                     }
@@ -353,7 +406,7 @@ fun DiagnosticsScreen(
             if (uiState.recentLogs.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DaylightSectionHeader(title = "Recent reconciliation runs")
+                        DaylightSectionHeader(title = stringResource(R.string.diagnostics_recent_runs))
                         DaylightGroupedSection {
                             uiState.recentLogs.forEachIndexed { idx, log ->
                                 if (idx > 0) DaylightDivider()
@@ -380,7 +433,13 @@ fun DiagnosticsScreen(
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = "${DaylightFormatters.formatTimestamp(log.timestamp)}, ${log.eventsProcessed} events, ${log.durationMs}ms",
+                                        text = pluralStringResource(
+                                            R.plurals.diagnostics_run_entry,
+                                            log.eventsProcessed,
+                                            DaylightFormatters.formatTimestamp(log.timestamp),
+                                            log.eventsProcessed,
+                                            log.durationMs,
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary,
                                     )

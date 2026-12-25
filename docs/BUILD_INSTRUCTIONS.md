@@ -8,7 +8,7 @@
 ## Build & Verification Commands
 
 ```bash
-# Run all 48 JVM & Robolectric unit, Room, WorkManager, export, and Compose UI tests
+# Run all 51 JVM & Robolectric unit, Room, WorkManager, backup/export, and Compose UI tests
 ./gradlew testDebugUnitTest --no-daemon
 
 # Compile Android instrumentation smoke test APK
@@ -23,7 +23,7 @@
 
 # Build Signed Release APK
 ./gradlew assembleRelease --no-daemon
-# Output: app/build/outputs/apk/release/app-release.apk (copied as Daylight-v1.0.6-release.apk)
+# Output: app/build/outputs/apk/release/app-release.apk (copied as Daylight-v1.0.7-release.apk)
 
 # Run on-device instrumentation smoke tests on an attached OnePlus Nord 4
 ./gradlew connectedDebugAndroidTest --no-daemon
@@ -35,6 +35,6 @@
 - `.github/workflows/android-ci.yml` audits permissions & signing certificates on `main`, uploads workflow artifacts, and auto-publishes signed APKs to **GitHub Releases** on `v*` tags.
 
 ## Installing on OnePlus Nord 4
-1. Download `Daylight-v1.0.6-release.apk` from [GitHub Releases](https://github.com/Israr-khairati/daylight/releases/latest) (or install via `adb install -r Daylight-v1.0.6-release.apk`, or track updates via **Obtainium**).
+1. Download `Daylight-v1.0.7-release.apk` from [GitHub Releases](https://github.com/Israr-khairati/daylight/releases/latest) (or install via `adb install -r Daylight-v1.0.7-release.apk`, or track updates via **Obtainium**).
 2. Complete onboarding and grant **Usage Access**.
 3. If the Usage Access toggle is greyed out on Android 13–15 (OxygenOS 14/15 sideload protection), open **App Info -> three-dot menu -> Allow restricted settings**, then return and enable Usage Access.

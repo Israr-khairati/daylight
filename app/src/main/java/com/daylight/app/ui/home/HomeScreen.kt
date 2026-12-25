@@ -56,12 +56,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.daylight.app.R
 import com.daylight.app.core.utilities.DaylightFormatters
 import com.daylight.app.domain.insights.InsightsEngine
 import com.daylight.app.ui.components.AppIconBadge
@@ -115,13 +118,13 @@ fun HomeScreen(
                     .padding(bottom = 24.dp),
             ) {
                 Text(
-                    text = "New local note",
+                    text = stringResource(R.string.home_note_sheet_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.textPrimary,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Saved privately in your local database.",
+                    text = stringResource(R.string.home_note_sheet_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                 )
@@ -129,7 +132,7 @@ fun HomeScreen(
                 OutlinedTextField(
                     value = uiState.noteTitleDraft,
                     onValueChange = viewModel::onNoteTitleChanged,
-                    label = { Text("Title (optional)") },
+                    label = { Text(stringResource(R.string.common_note_title_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -144,7 +147,7 @@ fun HomeScreen(
                 OutlinedTextField(
                     value = uiState.noteDraft,
                     onValueChange = viewModel::onNoteDraftChanged,
-                    label = { Text("Observation or routine note") },
+                    label = { Text(stringResource(R.string.common_note_content_label)) },
                     minLines = 3,
                     maxLines = 5,
                     shape = RoundedCornerShape(12.dp),
@@ -169,7 +172,7 @@ fun HomeScreen(
                         contentColor = colors.buttonPrimaryContent,
                     ),
                 ) {
-                    Text("Save note", fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.common_save_note), fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -216,7 +219,7 @@ fun HomeScreen(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.Settings,
-                                contentDescription = "Settings",
+                                contentDescription = stringResource(R.string.home_settings_cd),
                                 tint = colors.textPrimary,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -241,13 +244,15 @@ fun HomeScreen(
                 if (sleep == null) {
                     EmptyStateCard(
                         icon = Icons.Outlined.Bedtime,
-                        title = "Last night sleep",
-                        message = if (uiState.permissionState.hasUsageAccess) {
-                            "No prolonged overnight inactivity window detected yet."
-                        } else {
-                            "Enable Usage Access so Daylight can estimate overnight inactivity locally."
-                        },
-                        actionLabel = "Open Sleep",
+                        title = stringResource(R.string.home_sleep_empty_title),
+                        message = stringResource(
+                            if (uiState.permissionState.hasUsageAccess) {
+                                R.string.home_sleep_empty_granted
+                            } else {
+                                R.string.home_sleep_empty_missing
+                            },
+                        ),
+                        actionLabel = stringResource(R.string.home_open_sleep),
                         onActionClick = onOpenSleep,
                     )
                 } else {
@@ -261,15 +266,21 @@ fun HomeScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = "Last night",
+                                text = stringResource(R.string.home_last_night),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = colors.sleepAccent,
                             )
                             uiState.sleepVsPreviousDeltaMinutes?.let { delta ->
                                 val deltaLabel = when {
-                                    delta > 0 -> "+${DaylightFormatters.formatDuration(delta)} vs previous"
-                                    delta < 0 -> "-${DaylightFormatters.formatDuration(abs(delta))} vs previous"
-                                    else -> "Same as previous"
+                                    delta > 0 -> stringResource(
+                                        R.string.home_delta_plus_previous,
+                                        DaylightFormatters.formatDuration(delta),
+                                    )
+                                    delta < 0 -> stringResource(
+                                        R.string.home_delta_minus_previous,
+                                        DaylightFormatters.formatDuration(abs(delta)),
+                                    )
+                                    else -> stringResource(R.string.common_same_as_previous)
                                 }
                                 Text(
                                     text = deltaLabel,
@@ -297,12 +308,18 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "Bedtime ${DaylightFormatters.formatTimeOnly(sleep.startTime)}",
+                                text = stringResource(
+                                    R.string.home_bedtime_label,
+                                    DaylightFormatters.formatTimeOnly(sleep.startTime),
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                             )
                             Text(
-                                text = "Wake ${DaylightFormatters.formatTimeOnly(sleep.endTime)}",
+                                text = stringResource(
+                                    R.string.home_wake_label,
+                                    DaylightFormatters.formatTimeOnly(sleep.endTime),
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                             )
@@ -317,18 +334,25 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val confWord = when {
-                                sleep.confidenceScore >= 80 -> "High"
-                                sleep.confidenceScore >= 55 -> "Medium"
-                                else -> "Low"
-                            }
+                            val confWord = stringResource(
+                                when {
+                                    sleep.confidenceScore >= 80 -> R.string.common_confidence_high
+                                    sleep.confidenceScore >= 55 -> R.string.common_confidence_medium
+                                    else -> R.string.common_confidence_low
+                                },
+                            )
                             val batterySummary = DaylightFormatters.formatSleepBatterySummary(
                                 sleep.batteryLevelStart,
                                 sleep.batteryLevelEnd,
                                 sleep.durationMinutes,
                             )
+                            val confSummaryBase = stringResource(
+                                R.string.home_sleep_confidence_summary,
+                                confWord,
+                                sleep.confidenceScore,
+                            )
                             val confLabel = buildString {
-                                append("Estimated sleep window ($confWord confidence, ${sleep.confidenceScore})")
+                                append(confSummaryBase)
                                 batterySummary?.compactBadgeText?.let {
                                     append(" · ")
                                     append(it)
@@ -343,7 +367,7 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Icon(
                                 imageVector = Icons.Outlined.ChevronRight,
-                                contentDescription = "View sleep details",
+                                contentDescription = stringResource(R.string.home_view_sleep_details_cd),
                                 tint = colors.textMuted,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -359,13 +383,15 @@ fun HomeScreen(
                 if (usage == null) {
                     EmptyStateCard(
                         icon = Icons.Outlined.PhoneAndroid,
-                        title = "Screen time today",
-                        message = if (uiState.permissionState.hasUsageAccess) {
-                            "No screen-on events recorded for today yet."
-                        } else {
-                            "Enable Usage Access to track today's screen time locally."
-                        },
-                        actionLabel = "Open Usage",
+                        title = stringResource(R.string.home_screen_time_today),
+                        message = stringResource(
+                            if (uiState.permissionState.hasUsageAccess) {
+                                R.string.home_screen_time_empty_granted
+                            } else {
+                                R.string.home_screen_time_empty_missing
+                            },
+                        ),
+                        actionLabel = stringResource(R.string.home_open_usage),
                         onActionClick = onOpenUsage,
                     )
                 } else {
@@ -379,7 +405,7 @@ fun HomeScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Screen time today",
+                                    text = stringResource(R.string.home_screen_time_today),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.primaryAccent,
                                 )
@@ -393,9 +419,9 @@ fun HomeScreen(
                                 val delta = uiState.vsYesterdayPercent
                                 if (delta != null) {
                                     val deltaText = when {
-                                        delta < 0 -> "${abs(delta)}% lower vs yesterday"
-                                        delta > 0 -> "+$delta% higher vs yesterday"
-                                        else -> "Same as yesterday"
+                                        delta < 0 -> stringResource(R.string.home_delta_lower_yesterday, abs(delta))
+                                        delta > 0 -> stringResource(R.string.home_delta_higher_yesterday, delta)
+                                        else -> stringResource(R.string.home_delta_same_yesterday)
                                     }
                                     Text(
                                         text = deltaText,
@@ -404,7 +430,10 @@ fun HomeScreen(
                                     )
                                 } else if (goalMinutes != null) {
                                     Text(
-                                        text = "Daily goal ${DaylightFormatters.formatDuration(goalMinutes)}",
+                                        text = stringResource(
+                                            R.string.home_daily_goal_value,
+                                            DaylightFormatters.formatDuration(goalMinutes),
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary,
                                     )
@@ -424,8 +453,10 @@ fun HomeScreen(
                             CircularGaugeRing(
                                 progress = ringProgress,
                                 accentColor = ringTint,
-                                centerPrimary = "$ringPct%",
-                                centerSecondary = if (goalMinutes != null) "of goal" else "of avg",
+                                centerPrimary = stringResource(R.string.common_percent_value, ringPct),
+                                centerSecondary = stringResource(
+                                    if (goalMinutes != null) R.string.common_percent_of_goal else R.string.home_of_avg,
+                                ),
                             )
                         }
 
@@ -458,7 +489,7 @@ fun HomeScreen(
                     ) {
                         Icon(Icons.Outlined.Bedtime, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Sleep")
+                        Text(stringResource(R.string.nav_sleep))
                     }
                     OutlinedButton(
                         onClick = onOpenUsage,
@@ -471,7 +502,7 @@ fun HomeScreen(
                     ) {
                         Icon(Icons.Outlined.BarChart, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Usage")
+                        Text(stringResource(R.string.nav_usage))
                     }
                     Button(
                         onClick = viewModel::openNoteSheet,
@@ -483,7 +514,7 @@ fun HomeScreen(
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add note")
+                        Text(stringResource(R.string.home_add_note))
                     }
                 }
             }
@@ -492,8 +523,9 @@ fun HomeScreen(
             item {
                 val usage = uiState.todayUsage
                 val topApp = uiState.mostUsedApp
+                val noDataLabel = stringResource(R.string.common_no_data)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DaylightSectionHeader(title = "Today's activity")
+                    DaylightSectionHeader(title = stringResource(R.string.home_todays_activity))
                     DaylightGroupedSection {
                         Row(
                             modifier = Modifier
@@ -529,15 +561,19 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Most-used app",
+                                    text = stringResource(R.string.home_most_used_app),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                     color = colors.textPrimary,
                                 )
                                 Text(
                                     text = if (uiState.appsUsedCount > 0) {
-                                        "${uiState.appsUsedCount} apps used today"
+                                        pluralStringResource(
+                                            R.plurals.home_apps_used_today,
+                                            uiState.appsUsedCount,
+                                            uiState.appsUsedCount,
+                                        )
                                     } else {
-                                        "Waiting for app activity"
+                                        stringResource(R.string.home_waiting_app_activity)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
@@ -546,8 +582,12 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
                                 text = topApp?.let {
-                                    "${it.second.displayName} (${DaylightFormatters.formatDuration(it.first.foregroundMinutes)})"
-                                } ?: "No data",
+                                    stringResource(
+                                        R.string.home_app_duration_format,
+                                        it.second.displayName,
+                                        DaylightFormatters.formatDuration(it.first.foregroundMinutes),
+                                    )
+                                } ?: noDataLabel,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = if (topApp != null) colors.textPrimary else colors.textMuted,
                                 maxLines = 1,
@@ -558,9 +598,17 @@ fun HomeScreen(
                         DaylightDivider()
 
                         DaylightKeyValueRow(
-                            label = "Longest phone-free break",
-                            supportingText = if (usage != null) "${usage.sessionCount} unlocks today" else null,
-                            value = usage?.let { DaylightFormatters.formatDuration(it.phoneFreeMinutes) } ?: "No data",
+                            label = stringResource(R.string.home_longest_break),
+                            supportingText = if (usage != null) {
+                                pluralStringResource(
+                                    R.plurals.home_unlocks_today,
+                                    usage.sessionCount,
+                                    usage.sessionCount,
+                                )
+                            } else {
+                                null
+                            },
+                            value = usage?.let { DaylightFormatters.formatDuration(it.phoneFreeMinutes) } ?: noDataLabel,
                             valueColor = if (usage != null) colors.textPrimary else colors.textMuted,
                             leadingIcon = Icons.Outlined.Timer,
                         )
@@ -568,13 +616,13 @@ fun HomeScreen(
                         DaylightDivider()
 
                         DaylightKeyValueRow(
-                            label = "First pickup",
+                            label = stringResource(R.string.home_first_pickup),
                             supportingText = usage?.lastInteraction?.let {
-                                "Last activity ${DaylightFormatters.formatTimeOnly(it)}"
+                                stringResource(R.string.home_last_activity, DaylightFormatters.formatTimeOnly(it))
                             },
                             value = usage?.firstInteraction?.let {
                                 DaylightFormatters.formatTimeOnly(it)
-                            } ?: "No data",
+                            } ?: noDataLabel,
                             valueColor = if (usage?.firstInteraction != null) colors.textPrimary else colors.textMuted,
                             leadingIcon = Icons.Outlined.Schedule,
                         )
@@ -583,14 +631,14 @@ fun HomeScreen(
                             DaylightDivider()
                             val level = uiState.batterySnapshot.levelPercent!!
                             val chargingLabel = when (uiState.batterySnapshot.isCharging) {
-                                true -> "Charging"
-                                false -> "Discharging"
+                                true -> stringResource(R.string.common_charging)
+                                false -> stringResource(R.string.common_discharging)
                                 null -> null
                             }
                             DaylightKeyValueRow(
-                                label = "Battery",
+                                label = stringResource(R.string.home_battery),
                                 supportingText = chargingLabel,
-                                value = "$level%",
+                                value = stringResource(R.string.common_percent_value, level),
                                 leadingIcon = if (uiState.batterySnapshot.isCharging == true) {
                                     Icons.Outlined.BatteryChargingFull
                                 } else {
@@ -624,7 +672,7 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Daily insight",
+                                    text = stringResource(R.string.home_daily_insight),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
                                 )
@@ -649,17 +697,17 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
-                            text = "Notes",
+                            text = stringResource(R.string.home_notes_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.textPrimary,
                             modifier = Modifier.align(Alignment.CenterVertically),
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = viewModel::openNoteSheet) {
-                                Text("Add note", color = colors.textPrimary)
+                                Text(stringResource(R.string.home_add_note), color = colors.textPrimary)
                             }
                             TextButton(onClick = onOpenNotesManagement) {
-                                Text("View all", color = colors.textSecondary)
+                                Text(stringResource(R.string.home_view_all), color = colors.textSecondary)
                             }
                         }
                     }
@@ -667,7 +715,7 @@ fun HomeScreen(
                     DaylightGroupedSection {
                         if (uiState.recentNotes.isEmpty()) {
                             Text(
-                                text = "No notes saved yet. Record sleep observations or routine changes locally.",
+                                text = stringResource(R.string.home_notes_empty),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                                 modifier = Modifier.padding(18.dp),

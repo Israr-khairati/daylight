@@ -21,12 +21,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.daylight.app.R
 import com.daylight.app.core.utilities.TimeProvider
 import com.daylight.app.data.repository.SleepRepository
 import com.daylight.app.data.repository.UsageRepository
@@ -141,13 +144,29 @@ fun InsightsScreen(
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Insights",
+                    text = stringResource(R.string.nav_insights),
                     style = MaterialTheme.typography.headlineMedium,
                     color = colors.textPrimary,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
+                val usageDaysLabel = pluralStringResource(
+                    R.plurals.insights_usage_days_count,
+                    uiState.recordedUsageDays,
+                    uiState.recordedUsageDays,
+                )
+                val sleepRecordsLabel = pluralStringResource(
+                    R.plurals.insights_sleep_records_count,
+                    uiState.recordedSleepCount,
+                    uiState.recordedSleepCount,
+                )
                 Text(
-                    text = "${available.size} of ${uiState.insights.size} active, based on ${uiState.recordedUsageDays} usage days and ${uiState.recordedSleepCount} sleep records.",
+                    text = stringResource(
+                        R.string.insights_summary,
+                        available.size,
+                        uiState.insights.size,
+                        usageDaysLabel,
+                        sleepRecordsLabel,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                 )
@@ -157,7 +176,7 @@ fun InsightsScreen(
         if (available.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DaylightSectionHeader(title = "Current observations")
+                    DaylightSectionHeader(title = stringResource(R.string.insights_current_observations))
                     DaylightGroupedSection {
                         available.forEachIndexed { idx, insight ->
                             if (idx > 0) DaylightDivider()
@@ -207,7 +226,7 @@ fun InsightsScreen(
                 item {
                     EmptyStateCard(
                         icon = Icons.Outlined.Insights,
-                        title = "Not enough history yet",
+                        title = stringResource(R.string.insights_empty_title),
                         message = InsightsEngine.INSUFFICIENT_DATA_MESSAGE,
                     )
                 }
@@ -215,7 +234,13 @@ fun InsightsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DaylightSectionHeader(
-                        title = if (available.isEmpty()) "Awaiting baseline history" else "Needs more days",
+                        title = stringResource(
+                            if (available.isEmpty()) {
+                                R.string.insights_awaiting_baseline
+                            } else {
+                                R.string.insights_needs_more_days
+                            },
+                        ),
                     )
                     DaylightGroupedSection {
                         pending.forEachIndexed { idx, insight ->

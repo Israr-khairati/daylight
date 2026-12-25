@@ -185,6 +185,7 @@ class UsageSyncEngine @Inject constructor(
                             daysUpdated = computed.dailyUsages.size,
                         )
                     } catch (t: Throwable) {
+                        val safeMessage = sanitizeSyncError(t)
                         diagnosticRepository.logRun(
                             DiagnosticLogEntity(
                                 timestamp = startTime,
@@ -193,11 +194,11 @@ class UsageSyncEngine @Inject constructor(
                                 eventsProcessed = result.events.size,
                                 windowStart = queryStart,
                                 windowEnd = startTime,
-                                errorMessage = t.message ?: t::class.java.simpleName,
+                                errorMessage = safeMessage,
                                 durationMs = (timeProvider.nowMillis() - startTime).coerceAtLeast(0L),
                             ),
                         )
-                        UsageSyncOutcome.Failed(t.message ?: "Usage sync failed")
+                        UsageSyncOutcome.Failed(safeMessage)
                     }
                 }
             }
@@ -213,6 +214,14 @@ class UsageSyncEngine @Inject constructor(
         UsageEventTypes.DEVICE_SHUTDOWN -> "DEVICE_SHUTDOWN"
         UsageEventTypes.DEVICE_STARTUP -> "DEVICE_STARTUP"
         else -> null
+    }
+
+    private fun sanitizeSyncError(t: Throwable): String = when (t) {
+        is SecurityException -> "Usage Access permission revoked or unavailable"
+        is android.database.sqlite.SQLiteException -> "Local database write failed"
+        is IllegalStateException -> "System usage stream unavailable"
+        is IllegalArgumentException -> "Invalid sync window requested"
+        else -> "Local usage sync interrupted"
     }
 
     private companion object {

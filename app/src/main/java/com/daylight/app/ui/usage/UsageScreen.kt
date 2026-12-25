@@ -45,12 +45,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.daylight.app.R
 import com.daylight.app.core.utilities.DaylightFormatters
 import com.daylight.app.ui.components.AppIconBadge
 import com.daylight.app.ui.components.ApplicationUsageRow
@@ -108,13 +111,13 @@ fun UsageScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Screen time",
+                            text = stringResource(R.string.usage_screen_title),
                             style = MaterialTheme.typography.headlineMedium,
                             color = colors.textPrimary,
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Daily usage and launcher-visible apps",
+                            text = stringResource(R.string.usage_screen_subtitle),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary,
                         )
@@ -129,7 +132,7 @@ fun UsageScreen(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
-                                contentDescription = "Refresh usage",
+                                contentDescription = stringResource(R.string.usage_refresh_cd),
                                 tint = if (uiState.isRefreshing) colors.textMuted else colors.textPrimary,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -184,6 +187,7 @@ fun UsageScreen(
                 val selected = uiState.selectedDayUsage
                 val delta = uiState.previousDayDeltaPercent
                 val dateLabel = DaylightFormatters.formatShortDateLabel(uiState.selectedDate, today)
+                val noDataLabel = stringResource(R.string.common_no_data)
                 DaylightHeroCard(
                     accentColor = colors.primaryAccent,
                     modifier = Modifier.padding(bottom = 16.dp),
@@ -200,9 +204,9 @@ fun UsageScreen(
                         )
                         if (delta != null) {
                             val deltaLabel = when {
-                                delta < 0 -> "${abs(delta)}% lower vs previous"
-                                delta > 0 -> "+$delta% vs previous"
-                                else -> "Same as previous"
+                                delta < 0 -> stringResource(R.string.usage_delta_lower_previous, abs(delta))
+                                delta > 0 -> stringResource(R.string.usage_delta_higher_previous, delta)
+                                else -> stringResource(R.string.common_same_as_previous)
                             }
                             Text(
                                 text = deltaLabel,
@@ -214,14 +218,19 @@ fun UsageScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = selected?.let { DaylightFormatters.formatDuration(it.screenOnMinutes) } ?: "No data",
+                        text = selected?.let { DaylightFormatters.formatDuration(it.screenOnMinutes) } ?: noDataLabel,
                         style = MaterialTheme.typography.displayMedium,
                         color = colors.textPrimary,
                     )
                     if (selected != null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "${selected.sessionCount} unlocks, longest break ${DaylightFormatters.formatDuration(selected.phoneFreeMinutes)}",
+                            text = pluralStringResource(
+                                R.plurals.usage_unlocks_longest_break,
+                                selected.sessionCount,
+                                selected.sessionCount,
+                                DaylightFormatters.formatDuration(selected.phoneFreeMinutes),
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary,
                         )
@@ -240,27 +249,36 @@ fun UsageScreen(
 
             item {
                 val selected = uiState.selectedDayUsage
+                val noDataLabel = stringResource(R.string.common_no_data)
                 DaylightGroupedSection(modifier = Modifier.padding(bottom = 16.dp)) {
                     DaylightKeyValueRow(
-                        label = "Night usage (11 PM to 6 AM)",
-                        value = if (selected != null) DaylightFormatters.formatDuration(uiState.nightTimeMinutes) else "No data",
+                        label = stringResource(R.string.usage_night_usage),
+                        value = if (selected != null) {
+                            DaylightFormatters.formatDuration(uiState.nightTimeMinutes)
+                        } else {
+                            noDataLabel
+                        },
                         valueColor = if (selected != null) colors.textPrimary else colors.textMuted,
                     )
                     DaylightDivider()
                     DaylightKeyValueRow(
-                        label = "7-day daily average",
-                        supportingText = if (uiState.weeklyAverageMinutes == null) "Needs 2+ days of history" else null,
+                        label = stringResource(R.string.usage_7_day_avg),
+                        supportingText = if (uiState.weeklyAverageMinutes == null) {
+                            stringResource(R.string.usage_needs_2_days)
+                        } else {
+                            null
+                        },
                         value = uiState.weeklyAverageMinutes?.let {
                             DaylightFormatters.formatDuration(it)
-                        } ?: "Insufficient data",
+                        } ?: stringResource(R.string.common_insufficient_data),
                         valueColor = if (uiState.weeklyAverageMinutes != null) colors.textPrimary else colors.textMuted,
                     )
                     DaylightDivider()
                     DaylightKeyValueRow(
-                        label = "30-day total",
+                        label = stringResource(R.string.common_30_day_total),
                         value = uiState.monthlyTotalMinutes?.let {
                             DaylightFormatters.formatDuration(it)
-                        } ?: "No data",
+                        } ?: noDataLabel,
                         valueColor = if (uiState.monthlyTotalMinutes != null) colors.textPrimary else colors.textMuted,
                     )
                 }
@@ -270,13 +288,13 @@ fun UsageScreen(
                 item {
                     DaylightCard(modifier = Modifier.padding(bottom = 16.dp)) {
                         Text(
-                            text = "Hourly activity",
+                            text = stringResource(R.string.usage_hourly_activity),
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.textPrimary,
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Tap any hour to inspect duration and unlocks",
+                            text = stringResource(R.string.usage_hourly_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary,
                         )
@@ -291,7 +309,7 @@ fun UsageScreen(
                     val recentReversed = uiState.availableHistory.take(7).reversed()
                     DaylightCard(modifier = Modifier.padding(bottom = 16.dp)) {
                         Text(
-                            text = "Recent daily history",
+                            text = stringResource(R.string.usage_recent_daily_history),
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.textPrimary,
                         )
@@ -305,8 +323,8 @@ fun UsageScreen(
 
             item {
                 DaylightSectionHeader(
-                    title = "Applications",
-                    subtitle = "Foreground duration per app is tracked separately from total screen-on time.",
+                    title = stringResource(R.string.usage_applications_title),
+                    subtitle = stringResource(R.string.usage_applications_subtitle),
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
@@ -315,12 +333,12 @@ fun UsageScreen(
                 item {
                     EmptyStateCard(
                         icon = Icons.Outlined.Apps,
-                        title = "No application usage",
+                        title = stringResource(R.string.usage_no_apps_title),
                         message = if (uiState.hasUsageAccess) {
                             val selectedLabel = DaylightFormatters.formatShortDateLabel(uiState.selectedDate, today)
-                            "No user-facing app usage recorded for $selectedLabel."
+                            stringResource(R.string.usage_no_apps_for_date, selectedLabel)
                         } else {
-                            "Enable Usage Access so Daylight can retrieve local app durations."
+                            stringResource(R.string.usage_no_apps_permission)
                         },
                     )
                 }
@@ -370,7 +388,9 @@ fun AppDetailsScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            text = uiState.metadata.displayName.ifBlank { "Application details" },
+                            text = uiState.metadata.displayName.ifBlank {
+                                stringResource(R.string.usage_app_details_fallback)
+                            },
                             style = MaterialTheme.typography.titleLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -378,7 +398,10 @@ fun AppDetailsScreen(
                     },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(R.string.common_back),
+                            )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -432,23 +455,23 @@ fun AppDetailsScreen(
                 item {
                     DaylightGroupedSection(modifier = Modifier.padding(bottom = 16.dp)) {
                         DaylightKeyValueRow(
-                            label = "Today",
+                            label = stringResource(R.string.usage_today),
                             value = DaylightFormatters.formatDuration(uiState.todayMinutes),
                         )
                         DaylightDivider()
                         DaylightKeyValueRow(
-                            label = "7-day total",
+                            label = stringResource(R.string.usage_7_day_total),
                             value = DaylightFormatters.formatDuration(uiState.weeklyMinutes),
                         )
                         DaylightDivider()
                         DaylightKeyValueRow(
-                            label = "30-day total",
+                            label = stringResource(R.string.common_30_day_total),
                             value = DaylightFormatters.formatDuration(uiState.monthlyMinutes),
                         )
                         DaylightDivider()
                         DaylightKeyValueRow(
-                            label = "Active days recorded",
-                            value = "${uiState.activeDaysCount}d",
+                            label = stringResource(R.string.usage_active_days_recorded),
+                            value = stringResource(R.string.usage_active_days_value, uiState.activeDaysCount),
                         )
                     }
                 }
@@ -458,7 +481,7 @@ fun AppDetailsScreen(
                         val trend = uiState.dailyHistory.take(7).reversed()
                         DaylightCard(modifier = Modifier.padding(bottom = 16.dp)) {
                             Text(
-                                text = "Recent usage trend",
+                                text = stringResource(R.string.usage_recent_trend),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary,
                             )
@@ -474,14 +497,14 @@ fun AppDetailsScreen(
                     item {
                         EmptyStateCard(
                             icon = Icons.Outlined.Apps,
-                            title = "No historical app usage",
-                            message = "More daily records are needed before trends can be displayed.",
+                            title = stringResource(R.string.usage_no_historical_app),
+                            message = stringResource(R.string.usage_more_daily_needed),
                         )
                     }
                 } else {
                     item {
                         DaylightSectionHeader(
-                            title = "Daily log",
+                            title = stringResource(R.string.usage_daily_log),
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }

@@ -33,9 +33,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.daylight.app.R
 import com.daylight.app.core.utilities.DaylightFormatters
 import com.daylight.app.ui.theme.LocalDaylightColors
 import java.time.LocalDate
@@ -72,7 +74,7 @@ fun SleepDurationBarChart(
             val durationText = if (activeEntry.second > 0) {
                 DaylightFormatters.formatDuration(activeEntry.second)
             } else {
-                "No session"
+                stringResource(R.string.component_chart_no_session)
             }
             Row(
                 modifier = Modifier
@@ -139,8 +141,13 @@ fun SleepDurationBarChart(
                     val barDurationLabel = if (mins > 0) {
                         DaylightFormatters.formatDuration(mins)
                     } else {
-                        "No sleep session"
+                        stringResource(R.string.component_chart_no_sleep_session)
                     }
+                    val barAccessibilityText = stringResource(
+                        R.string.component_chart_date_value,
+                        barDateLabel,
+                        barDurationLabel,
+                    )
                     val fraction = if (mins > 0) {
                         (mins.toFloat() / maxMinutes.toFloat()).coerceIn(0.08f, 1f)
                     } else {
@@ -159,7 +166,7 @@ fun SleepDurationBarChart(
                             .semantics(mergeDescendants = true) {
                                 role = Role.Button
                                 selected = isSelected
-                                contentDescription = "$barDateLabel: $barDurationLabel"
+                                contentDescription = barAccessibilityText
                             }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },

@@ -48,10 +48,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.daylight.app.R
 import com.daylight.app.core.utilities.DaylightFormatters
 import com.daylight.app.domain.sleep.SleepSessionType
 import com.daylight.app.ui.components.CircularGaugeRing
@@ -106,13 +109,13 @@ fun SleepScreen(
                         .padding(bottom = 16.dp),
                 ) {
                     Text(
-                        text = "Sleep",
+                        text = stringResource(R.string.nav_sleep),
                         style = MaterialTheme.typography.headlineMedium,
                         color = colors.textPrimary,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Estimated from phone inactivity, not medical sleep.",
+                        text = stringResource(R.string.sleep_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary,
                     )
@@ -125,8 +128,8 @@ fun SleepScreen(
                 if (latest == null) {
                     EmptyStateCard(
                         icon = Icons.Outlined.Bedtime,
-                        title = "No sleep sessions recorded",
-                        message = "Prolonged inactivity windows (3h to 14h) appear once screen events are processed.",
+                        title = stringResource(R.string.sleep_empty_title),
+                        message = stringResource(R.string.sleep_empty_message),
                         modifier = modifierWithGap,
                     )
                 } else {
@@ -145,15 +148,21 @@ fun SleepScreen(
                                     verticalArrangement = Arrangement.Center,
                                 ) {
                                     Text(
-                                        text = "Latest sleep window",
+                                        text = stringResource(R.string.sleep_latest_window),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = colors.sleepAccent,
                                     )
                                     stats.lastVsPreviousDeltaMinutes?.let { delta ->
                                         val label = when {
-                                            delta > 0 -> "+${DaylightFormatters.formatDuration(delta)}"
-                                            delta < 0 -> "-${DaylightFormatters.formatDuration(abs(delta))}"
-                                            else -> "Same"
+                                            delta > 0 -> stringResource(
+                                                R.string.sleep_delta_plus,
+                                                DaylightFormatters.formatDuration(delta),
+                                            )
+                                            delta < 0 -> stringResource(
+                                                R.string.sleep_delta_minus,
+                                                DaylightFormatters.formatDuration(abs(delta)),
+                                            )
+                                            else -> stringResource(R.string.sleep_delta_same)
                                         }
                                         Text(
                                             text = label,
@@ -182,8 +191,8 @@ fun SleepScreen(
                                 CircularGaugeRing(
                                     progress = latest.durationMinutes.toFloat() / sleepGoal.toFloat(),
                                     accentColor = if (colors.isDark) colors.sleepAccent else colors.buttonPrimaryContainer,
-                                    centerPrimary = "$pct%",
-                                    centerSecondary = "of goal",
+                                    centerPrimary = stringResource(R.string.common_percent_value, pct),
+                                    centerSecondary = stringResource(R.string.common_percent_of_goal),
                                     size = 78.dp,
                                 )
                             }
@@ -200,21 +209,32 @@ fun SleepScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            val confLabel = when {
-                                latest.confidenceScore >= 80 -> "High"
-                                latest.confidenceScore >= 55 -> "Medium"
-                                else -> "Low"
-                            }
+                            val confLabel = stringResource(
+                                when {
+                                    latest.confidenceScore >= 80 -> R.string.common_confidence_high
+                                    latest.confidenceScore >= 55 -> R.string.common_confidence_medium
+                                    else -> R.string.common_confidence_low
+                                },
+                            )
                             Text(
-                                text = "Confidence: $confLabel (${latest.confidenceScore})",
+                                text = stringResource(
+                                    R.string.sleep_confidence_badge,
+                                    confLabel,
+                                    latest.confidenceScore,
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                             )
                             Text(
                                 text = if (latest.interruptionCount > 0) {
-                                    "${latest.interruptionCount} brief wake (${latest.interruptionMinutes}m)"
+                                    pluralStringResource(
+                                        R.plurals.sleep_brief_wake,
+                                        latest.interruptionCount,
+                                        latest.interruptionCount,
+                                        latest.interruptionMinutes,
+                                    )
                                 } else {
-                                    "Uninterrupted"
+                                    stringResource(R.string.sleep_uninterrupted)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
@@ -244,13 +264,16 @@ fun SleepScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Last 7 nights",
+                                text = stringResource(R.string.sleep_last_7_nights),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary,
                             )
                             if (sleepGoal != null) {
                                 Text(
-                                    text = "Goal ${DaylightFormatters.formatDuration(sleepGoal)}",
+                                    text = stringResource(
+                                        R.string.sleep_goal_badge,
+                                        DaylightFormatters.formatDuration(sleepGoal),
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.primaryAccent,
                                 )
@@ -265,41 +288,50 @@ fun SleepScreen(
                 }
 
                 item {
+                    val insufficientDataText = stringResource(R.string.common_insufficient_data)
+                    val needsThreeNightsText = stringResource(R.string.sleep_needs_3_nights)
                     Column(
                         modifier = Modifier.padding(bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        DaylightSectionHeader(title = "Schedule & averages")
+                        DaylightSectionHeader(title = stringResource(R.string.sleep_schedule_averages))
                         DaylightGroupedSection {
                             DaylightKeyValueRow(
-                                label = "7-day average",
+                                label = stringResource(R.string.sleep_7_day_avg),
                                 value = stats.averageDurationMinutes?.let {
                                     DaylightFormatters.formatDuration(it)
-                                } ?: "Need 2+ nights",
+                                } ?: stringResource(R.string.sleep_need_2_nights),
                                 valueColor = if (stats.averageDurationMinutes != null) colors.textPrimary else colors.textMuted,
                             )
                             DaylightDivider()
                             DaylightKeyValueRow(
-                                label = "Sleep goal",
-                                value = sleepGoal?.let { DaylightFormatters.formatDuration(it) } ?: "Not set",
+                                label = stringResource(R.string.sleep_goal),
+                                value = sleepGoal?.let { DaylightFormatters.formatDuration(it) }
+                                    ?: stringResource(R.string.common_not_set),
                                 valueColor = if (sleepGoal != null) colors.textPrimary else colors.textMuted,
                             )
                             DaylightDivider()
                             DaylightKeyValueRow(
-                                label = "Bedtime consistency",
+                                label = stringResource(R.string.sleep_bedtime_consistency),
                                 supportingText = stats.averageBedtimeMinutes?.let {
-                                    "Average ${DaylightFormatters.formatMinutesFromMidnight(it)}"
-                                } ?: "Needs 3+ primary nights",
-                                value = stats.bedtimeConsistencyLabel ?: "Insufficient data",
+                                    stringResource(
+                                        R.string.sleep_average_time,
+                                        DaylightFormatters.formatMinutesFromMidnight(it),
+                                    )
+                                } ?: needsThreeNightsText,
+                                value = stats.bedtimeConsistencyLabel ?: insufficientDataText,
                                 valueColor = if (stats.bedtimeConsistencyLabel != null) colors.textPrimary else colors.textMuted,
                             )
                             DaylightDivider()
                             DaylightKeyValueRow(
-                                label = "Wake-up consistency",
+                                label = stringResource(R.string.sleep_wake_consistency),
                                 supportingText = stats.averageWakeMinutes?.let {
-                                    "Average ${DaylightFormatters.formatMinutesFromMidnight(it)}"
-                                } ?: "Needs 3+ primary nights",
-                                value = stats.wakeConsistencyLabel ?: "Insufficient data",
+                                    stringResource(
+                                        R.string.sleep_average_time,
+                                        DaylightFormatters.formatMinutesFromMidnight(it),
+                                    )
+                                } ?: needsThreeNightsText,
+                                value = stats.wakeConsistencyLabel ?: insufficientDataText,
                                 valueColor = if (stats.wakeConsistencyLabel != null) colors.textPrimary else colors.textMuted,
                             )
                         }
@@ -308,7 +340,7 @@ fun SleepScreen(
 
                 item {
                     DaylightSectionHeader(
-                        title = "Recorded sessions",
+                        title = stringResource(R.string.sleep_recorded_sessions),
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
@@ -337,7 +369,9 @@ fun SleepScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = if (isNap) "Daytime nap" else "Primary sleep",
+                                        text = stringResource(
+                                            if (isNap) R.string.sleep_daytime_nap else R.string.sleep_primary_sleep,
+                                        ),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = if (isNap) colors.primaryAccent else colors.sleepAccent,
                                     )
@@ -358,7 +392,11 @@ fun SleepScreen(
                                         color = colors.textSecondary,
                                     )
                                     Text(
-                                        text = "${session.wakeDate}, conf. ${session.confidenceScore}",
+                                        text = stringResource(
+                                            R.string.sleep_session_meta,
+                                            session.wakeDate,
+                                            session.confidenceScore,
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary,
                                     )
@@ -372,7 +410,7 @@ fun SleepScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Icon(
                                 imageVector = Icons.Outlined.ChevronRight,
-                                contentDescription = "Session details",
+                                contentDescription = stringResource(R.string.sleep_session_details_cd),
                                 tint = colors.textMuted,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -398,10 +436,13 @@ fun SleepDetailsScreen(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = { Text("Sleep window details", style = MaterialTheme.typography.titleLarge) },
+                    title = { Text(stringResource(R.string.sleep_details_title), style = MaterialTheme.typography.titleLarge) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(R.string.common_back),
+                            )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -426,15 +467,15 @@ fun SleepDetailsScreen(
                     item {
                         EmptyStateCard(
                             icon = Icons.Outlined.Bedtime,
-                            title = "Session unavailable",
-                            message = "This sleep record could not be found or was deleted locally.",
+                            title = stringResource(R.string.sleep_session_unavailable),
+                            message = stringResource(R.string.sleep_session_unavailable_msg),
                         )
                     }
                 } else {
                     item {
                         DaylightHeroCard(accentColor = colors.sleepAccent) {
                             Text(
-                                text = "Estimated sleep window based on phone activity",
+                                text = stringResource(R.string.sleep_details_disclaimer),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.sleepAccent,
                             )
@@ -463,13 +504,16 @@ fun SleepDetailsScreen(
                     item {
                         DaylightGroupedSection {
                             DaylightKeyValueRow(
-                                label = "Interruptions",
-                                supportingText = "${session.interruptionMinutes}m total",
+                                label = stringResource(R.string.sleep_interruptions),
+                                supportingText = stringResource(
+                                    R.string.sleep_interruptions_total,
+                                    session.interruptionMinutes,
+                                ),
                                 value = "${session.interruptionCount}",
                             )
                             DaylightDivider()
                             DaylightKeyValueRow(
-                                label = "Data completeness",
+                                label = stringResource(R.string.sleep_data_completeness),
                                 supportingText = session.sessionType,
                                 value = session.dataCompleteness,
                             )
@@ -480,7 +524,7 @@ fun SleepDetailsScreen(
                             )?.let { battery ->
                                 DaylightDivider()
                                 DaylightKeyValueRow(
-                                    label = "Observed battery",
+                                    label = stringResource(R.string.sleep_observed_battery),
                                     supportingText = battery.detailText,
                                     value = battery.primaryText,
                                 )
@@ -488,7 +532,7 @@ fun SleepDetailsScreen(
                             DaylightDivider()
                             Column(modifier = Modifier.padding(18.dp)) {
                                 Text(
-                                    text = "Confidence breakdown",
+                                    text = stringResource(R.string.sleep_confidence_breakdown),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.textPrimary,
                                 )
@@ -505,7 +549,7 @@ fun SleepDetailsScreen(
                     item {
                         DaylightCard {
                             Text(
-                                text = "Session note",
+                                text = stringResource(R.string.sleep_session_note),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary,
                             )
@@ -513,7 +557,7 @@ fun SleepDetailsScreen(
                             OutlinedTextField(
                                 value = uiState.noteDraft,
                                 onValueChange = viewModel::onNoteDraftChanged,
-                                placeholder = { Text("Add a personal note") },
+                                placeholder = { Text(stringResource(R.string.sleep_add_personal_note)) },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -533,7 +577,7 @@ fun SleepDetailsScreen(
                                     contentColor = colors.buttonPrimaryContent,
                                 ),
                             ) {
-                                Text("Save note")
+                                Text(stringResource(R.string.common_save_note))
                             }
                             if (uiState.linkedNotes.isNotEmpty()) {
                                 Spacer(modifier = Modifier.height(12.dp))
@@ -566,7 +610,7 @@ fun SleepDetailsScreen(
                         ) {
                             Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Delete sleep record")
+                            Text(stringResource(R.string.sleep_delete_record))
                         }
                     }
                 }

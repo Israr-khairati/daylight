@@ -48,10 +48,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.daylight.app.R
 import com.daylight.app.ui.theme.LocalDaylightColors
 
 /**
@@ -556,10 +558,10 @@ fun ConfidenceBadge(
 ) {
     val colors = LocalDaylightColors.current
     val (label, tint) = when {
-        score == null -> "Confidence unavailable" to colors.textSecondary
-        score >= 80 -> "High confidence ($score)" to colors.positiveAccent
-        score >= 55 -> "Medium confidence ($score)" to colors.sleepAccent
-        else -> "Low confidence ($score)" to colors.warning
+        score == null -> stringResource(R.string.component_confidence_unavailable) to colors.textSecondary
+        score >= 80 -> stringResource(R.string.component_confidence_high_score, score) to colors.positiveAccent
+        score >= 55 -> stringResource(R.string.component_confidence_medium_score, score) to colors.sleepAccent
+        else -> stringResource(R.string.component_confidence_low_score, score) to colors.warning
     }
     DaylightPill(text = label, tint = tint, modifier = modifier)
 }
@@ -655,18 +657,26 @@ fun PermissionExplanationCard(
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = if (hasUsageAccess) "Usage Access active" else "Usage Access needed",
+                text = stringResource(
+                    if (hasUsageAccess) {
+                        R.string.component_usage_access_active
+                    } else {
+                        R.string.component_usage_access_needed
+                    },
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.textPrimary,
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = if (hasUsageAccess) {
-                "Daylight reads screen and app activity strictly on-device with zero internet access."
-            } else {
-                "Enable Usage Access so Daylight can analyse screen time and overnight inactivity locally. Existing data stays intact."
-            },
+            text = stringResource(
+                if (hasUsageAccess) {
+                    R.string.component_usage_access_active_desc
+                } else {
+                    R.string.component_usage_access_needed_desc
+                },
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary,
         )
@@ -684,7 +694,7 @@ fun PermissionExplanationCard(
                         contentColor = colors.buttonPrimaryContent,
                     ),
                 ) {
-                    Text("Grant Access", fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.component_grant_access), fontWeight = FontWeight.Medium)
                 }
                 OutlinedButton(
                     onClick = onOpenAppInfo,
@@ -695,7 +705,7 @@ fun PermissionExplanationCard(
                         contentColor = colors.textPrimary,
                     ),
                 ) {
-                    Text("App Info")
+                    Text(stringResource(R.string.component_app_info))
                 }
             }
         }

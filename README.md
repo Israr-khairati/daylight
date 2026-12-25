@@ -2,7 +2,7 @@
 
 **Daylight** is an offline-first, privacy-focused native Android personal intelligence dashboard built with **Kotlin** and **Jetpack Compose**. Inspired by minimal system wellbeing dashboards such as Vivo Jovi Home and OxygenOS, Daylight tracks screen time, application usage, phone-free intervals, and estimated sleep windows **100% locally on your device**—with no user accounts, no cloud sync, no analytics SDKs, and no internet permission.
 
-- **Current Version:** `v1.0.6` (`versionCode 9`)
+- **Current Version:** `v1.0.7` (`versionCode 10`)
 - **Latest APK Download:** [GitHub Releases](https://github.com/Israr-khairati/daylight/releases/latest)
 - **Platform:** Android 9.0+ (`minSdk 28`, `targetSdk 35`)
 - **Primary Target Hardware:** OnePlus Nord 4 (OxygenOS 14 / 15)
@@ -12,7 +12,7 @@
 
 ## Download, Install & OTA Updates
 
-1. **Direct Download:** Open the [Latest GitHub Release](https://github.com/Israr-khairati/daylight/releases/latest) on Android and tap `Daylight-v1.0.6-release.apk`.
+1. **Direct Download:** Open the [Latest GitHub Release](https://github.com/Israr-khairati/daylight/releases/latest) on Android and tap `Daylight-v1.0.7-release.apk`.
 2. **Automatic OTA Updates (while Daylight remains 100% offline):**
    - Daylight never includes `INTERNET` or self-installer permissions, so it does not phone home on its own.
    - Install **[Obtainium](https://obtainium.imranr.dev/)** and add `https://github.com/Israr-khairati/daylight` to receive automatic release notifications and seamless one-tap upgrades (all CI releases and local builds share the same signing certificate).
@@ -81,10 +81,11 @@ Daylight enforces an **absolute offline architecture** (`0` network capabilities
 - **Goals & Preferences:** Optional daily screen-time target, sleep duration goal, preferred bedtime/wake window, theme selector (**Cloud Mist** light default, **Midnight Slate** `#0B1018`, and **True Black AMOLED** `#000000`), and **Periodic background sync** toggle (**Off by default** for `0%` background battery drain).
 - **Local Notifications:** Optional screen-goal alerts, bedtime schedule reminders, and weekly summaries via `NotificationManager`.
 - **Local Notes Manager & Data Retention:** Full CRUD management for standalone or sleep-linked notes, plus configurable raw `ScreenEvent` and `BatterySample` pruning (`7–365` days).
-- **Privacy & Local Data Export:** Record counts overview, selective deletion (sleep / usage / notes / full wipe), and explicit **Storage Access Framework** (`CreateDocument`) local exports:
+- **Privacy, Local Backup & Export:** Record counts overview, selective deletion (sleep / usage / notes / full wipe), and explicit **Storage Access Framework** (`CreateDocument` / `OpenDocument`) exports & restore:
   - **CSV:** Formula-injection protection neutralizing leading `=`, `+`, `-`, `@`, `\t`, and whitespace-prefixed formulas.
   - **PDF:** Native Android `PdfDocument` A4 paginated reports with clean `90`-character word wrapping (`500`-row per-section bound with explicit CSV archive notice).
-- **Diagnostics Screen:** Live transparency into Usage Access status, Notification permission status, zero-background / optional WorkManager sync state, last successful sync/retrieval timestamps, data completeness, and bounded (`100`-row) local run logs with manual reconciliation trigger.
+  - **JSON Backup & Restore (`LocalBackupManager`):** Self-contained schema-v1 backup (`org.json`, `10 MB` cap, bounded sanitization, transactional idempotent merge) that preserves soft-delete tombstones.
+- **Diagnostics Screen:** Live transparency into Usage Access status, Notification permission status, zero-background / optional WorkManager sync state, last successful sync/retrieval timestamps, data completeness, and bounded (`100`-row) sanitized local run logs with manual reconciliation trigger.
 
 ---
 
@@ -116,7 +117,7 @@ app/src/main/java/com/daylight/app/
 │   ├── sleep/          # Pure Kotlin sleep reconstruction engine & confidence scoring
 │   ├── usage/          # Screen/app usage calculator & bounded historical reconciliation sync
 │   ├── insights/       # Deterministic weekly/monthly/routine insights rules
-│   └── export/         # Safe CSV generator & native A4 PdfDocument report builder
+│   └── export/         # Safe CSV/PDF exporter & transactional JSON backup/restore manager
 ├── system/
 │   ├── usage/          # Android UsageEvents wrapper & PackageManager metadata resolver
 │   ├── battery/        # Direct BatteryManager reader & passive foreground checkpoint tracker
@@ -146,7 +147,7 @@ app/src/main/java/com/daylight/app/
 ### Local Commands
 
 ```bash
-# Run all 48 JVM & Robolectric unit, Room, WorkManager, export, midnight, and Compose UI tests
+# Run all 51 JVM & Robolectric unit, Room, WorkManager, backup/export, midnight, and Compose UI tests
 ./gradlew testDebugUnitTest --no-daemon
 
 # Compile Android instrumentation smoke test APK
@@ -176,10 +177,10 @@ app/src/main/java/com/daylight/app/
 
 | Check Area | Environment | Result |
 | --- | --- | --- |
-| Unit, Room, WorkManager, Export, Midnight & Compose UI Tests | Build VM (JVM + Robolectric, `360dp` / `2.0x` font scale) | **48 / 48 Passed** (`0` failed, `0` skipped) |
+| Unit, Room, WorkManager, Backup/Export, Midnight & Compose UI Tests | Build VM (JVM + Robolectric, `360dp` / `2.0x` font scale) | **51 / 51 Passed** (`0` failed, `0` skipped) |
 | Android Lint | Build VM | **0 errors**, **0 code/resource warnings** |
 | Offline Permission Audit (`aapt2`) | Build VM | **Pass** (Zero `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `QUERY_ALL_PACKAGES`) |
-| Signed Release Build (`R8` + APK Signer v2) | Build VM | **Pass** (`3.1 MB` minified APK verified) |
+| Signed Release Build (`R8` + APK Signer v2) | Build VM | **Pass** (`3.3 MB` minified APK verified) |
 | Device Instrumentation Smoke Suite (`androidTest`) | Build VM / Physical Device | Compiled (`app-debug-androidTest.apk`); awaiting `./gradlew connectedDebugAndroidTest` on OnePlus Nord 4 |
 | Hardware Runtime, 24–48h Battery, Airplane Mode Reboot & TalkBack | Physical OnePlus Nord 4 | **Pending Manual Device Validation** — see [OnePlus Nord 4 Checklist](docs/ONEPLUS_NORD_4_VALIDATION_CHECKLIST.md) |
 
@@ -188,6 +189,8 @@ app/src/main/java/com/daylight/app/
 ## Documentation
 
 - [Product Requirements Document (PRD)](PRD.md)
+- [Privacy Policy](PRIVACY.md)
+- [MIT License](LICENSE)
 - [Build & Installation Instructions](docs/BUILD_INSTRUCTIONS.md)
 - [Offline Security Audit](docs/OFFLINE_SECURITY_AUDIT.md)
 - [Final APK Permission Audit](docs/APK_PERMISSION_AUDIT.md)

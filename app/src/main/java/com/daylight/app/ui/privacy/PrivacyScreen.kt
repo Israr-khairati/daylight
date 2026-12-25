@@ -29,12 +29,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.daylight.app.R
 import com.daylight.app.core.permissions.DaylightPermissionState
 import com.daylight.app.core.permissions.PermissionChecker
 import com.daylight.app.core.preferences.DaylightPreferences
@@ -42,6 +45,7 @@ import com.daylight.app.core.preferences.UserPreferencesRepository
 import com.daylight.app.core.utilities.TimeProvider
 import com.daylight.app.data.repository.DataManagementRepository
 import com.daylight.app.data.repository.LocalDataSummary
+import com.daylight.app.domain.export.LocalBackupManager
 import com.daylight.app.domain.export.LocalDataExporter
 import com.daylight.app.ui.components.DaylightCard
 import com.daylight.app.ui.components.DaylightDivider
@@ -74,6 +78,7 @@ class PrivacyViewModel @Inject constructor(
     private val permissionChecker: PermissionChecker,
     private val dataManagementRepository: DataManagementRepository,
     private val localDataExporter: LocalDataExporter,
+    private val localBackupManager: LocalBackupManager,
     private val timeProvider: TimeProvider,
     preferencesRepository: UserPreferencesRepository,
 ) : ViewModel() {
@@ -160,6 +165,31 @@ class PrivacyViewModel @Inject constructor(
         }
     }
 
+    fun exportJsonBackup(uri: Uri) {
+        viewModelScope.launch {
+            localBackupManager.exportJsonBackupToUri(uri)
+                .onSuccess {
+                    exportStatusFlow.value = "Saved local JSON backup."
+                }
+                .onFailure { err ->
+                    exportStatusFlow.value = "Backup export failed: ${err.message ?: "unknown"}"
+                }
+        }
+    }
+
+    fun importJsonBackup(uri: Uri) {
+        viewModelScope.launch {
+            localBackupManager.importJsonBackupFromUri(uri)
+                .onSuccess { summary ->
+                    exportStatusFlow.value =
+                        "Restored ${summary.totalRestored} records (${summary.skippedDuplicatesOrDeleted} skipped)."
+                }
+                .onFailure { err ->
+                    exportStatusFlow.value = "Backup restore failed: ${err.message ?: "unknown"}"
+                }
+        }
+    }
+
     fun usageAccessIntent() = permissionChecker.createUsageAccessSettingsIntent()
     fun appDetailsIntent() = permissionChecker.createAppDetailsSettingsIntent()
 }
@@ -186,6 +216,18 @@ fun PrivacyScreen(
         if (uri != null) viewModel.exportPdf(uri)
     }
 
+    val backupExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) viewModel.exportJsonBackup(uri)
+    }
+
+    val backupImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) viewModel.importJsonBackup(uri)
+    }
+
     LifecycleResumeEffect(Unit) {
         viewModel.refreshPermissions()
         onPauseOrDispose { }
@@ -194,24 +236,24 @@ fun PrivacyScreen(
     if (uiState.confirmClearAllOpen) {
         AlertDialog(
             onDismissRequest = { viewModel.requestClearAllDialog(false) },
-            title = { Text("Clear all local data?") },
+            title = { Text(stringResource(R.string.privacy_clear_all_dialog_title)) },
             text = {
-                Text("This permanently removes all sleep estimates, screen usage records, raw events, and personal notes from this device.")
+                Text(stringResource(R.string.privacy_clear_all_dialog_message))
             },
             confirmButton = {
                 TextButton(onClick = viewModel::clearAllData) {
-                    Text("Clear all", color = colors.error)
+                    Text(stringResource(R.string.privacy_clear_all_confirm), color = colors.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.requestClearAllDialog(false) }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
     }
 
-    SettingsScaffold(title = "Privacy & data", onBack = onBack) { padding ->
+    SettingsScaffold(title = stringResource(R.string.privacy_title), onBack = onBack) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -231,27 +273,31 @@ fun PrivacyScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DaylightSectionHeader(
-                        title = "Locally stored records",
-                        subtitle = "Raw event retention: ${uiState.preferences.rawEventRetentionDays} days. Automatic cloud backup disabled.",
+                        title = stringResource(R.string.privacy_records_title),
+                        subtitle = pluralStringResource(
+                            R.plurals.privacy_records_subtitle,
+                            uiState.preferences.rawEventRetentionDays,
+                            uiState.preferences.rawEventRetentionDays,
+                        ),
                     )
                     DaylightGroupedSection {
                         DaylightKeyValueRow(
-                            label = "Sleep sessions",
+                            label = stringResource(R.string.privacy_sleep_sessions),
                             value = uiState.summary.sleepSessionCount.toString(),
                         )
                         DaylightDivider()
                         DaylightKeyValueRow(
-                            label = "Usage days",
+                            label = stringResource(R.string.privacy_usage_days),
                             value = uiState.summary.dailyUsageCount.toString(),
                         )
                         DaylightDivider()
                         DaylightKeyValueRow(
-                            label = "Screen events",
+                            label = stringResource(R.string.privacy_screen_events),
                             value = uiState.summary.screenEventCount.toString(),
                         )
                         DaylightDivider()
                         DaylightKeyValueRow(
-                            label = "Personal notes",
+                            label = stringResource(R.string.privacy_personal_notes),
                             value = uiState.summary.personalNoteCount.toString(),
                         )
                     }
@@ -261,13 +307,13 @@ fun PrivacyScreen(
             item {
                 DaylightCard {
                     Text(
-                        text = "Export local data",
+                        text = stringResource(R.string.privacy_export_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Save records directly to device storage using Android's document picker.",
+                        text = stringResource(R.string.privacy_export_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary,
                     )
@@ -288,7 +334,7 @@ fun PrivacyScreen(
                                 contentColor = colors.buttonPrimaryContent,
                             ),
                         ) {
-                            Text("Export CSV")
+                            Text(stringResource(R.string.privacy_export_csv))
                         }
                         OutlinedButton(
                             onClick = { pdfLauncher.launch("daylight-export-${uiState.suggestedExportDate}.pdf") },
@@ -302,7 +348,46 @@ fun PrivacyScreen(
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp),
                         ) {
-                            Text("Export PDF", color = colors.textPrimary)
+                            Text(stringResource(R.string.privacy_export_pdf), color = colors.textPrimary)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                backupExportLauncher.launch("daylight-backup-${uiState.suggestedExportDate}.json")
+                            },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, colors.cardBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = colors.sheetSurface,
+                                contentColor = colors.textPrimary,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp),
+                        ) {
+                            Text(stringResource(R.string.privacy_export_backup), color = colors.textPrimary)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                backupImportLauncher.launch(arrayOf("application/json", "text/plain"))
+                            },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, colors.cardBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = colors.sheetSurface,
+                                contentColor = colors.textPrimary,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp),
+                        ) {
+                            Text(stringResource(R.string.privacy_restore_backup), color = colors.textPrimary)
                         }
                     }
                     if (!uiState.exportStatusMessage.isNullOrBlank()) {
@@ -319,7 +404,7 @@ fun PrivacyScreen(
             item {
                 DaylightCard {
                     Text(
-                        text = "Manage local data",
+                        text = stringResource(R.string.privacy_manage_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                     )
@@ -336,7 +421,7 @@ fun PrivacyScreen(
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp),
                     ) {
-                        Text("Delete sleep history", color = colors.textPrimary)
+                        Text(stringResource(R.string.privacy_delete_sleep), color = colors.textPrimary)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
@@ -351,7 +436,7 @@ fun PrivacyScreen(
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp),
                     ) {
-                        Text("Delete usage records", color = colors.textPrimary)
+                        Text(stringResource(R.string.privacy_delete_usage), color = colors.textPrimary)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
@@ -366,7 +451,7 @@ fun PrivacyScreen(
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp),
                     ) {
-                        Text("Clear all application data")
+                        Text(stringResource(R.string.privacy_clear_all_button))
                     }
                 }
             }

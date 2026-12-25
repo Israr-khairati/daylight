@@ -61,12 +61,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.daylight.app.BuildConfig
+import com.daylight.app.R
 import com.daylight.app.core.preferences.ThemeMode
 import com.daylight.app.core.utilities.DaylightFormatters
 import com.daylight.app.ui.components.DaylightCard
@@ -91,7 +94,7 @@ fun SettingsScreen(
     val colors = LocalDaylightColors.current
     val context = LocalContext.current
 
-    SettingsScaffold(title = "Settings", onBack = onBack) { padding ->
+    SettingsScaffold(title = stringResource(R.string.settings_title), onBack = onBack) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -104,50 +107,64 @@ fun SettingsScreen(
                 DaylightGroupedSection {
                     SettingsListRow(
                         icon = Icons.Outlined.Flag,
-                        title = "Goals",
-                        subtitle = "Daily screen-time and sleep schedule goals",
+                        title = stringResource(R.string.settings_goals_title),
+                        subtitle = stringResource(R.string.settings_goals_subtitle),
                         onClick = onOpenGoals,
                     )
                     DaylightDivider()
                     SettingsListRow(
                         icon = Icons.Outlined.Palette,
-                        title = "Preferences",
-                        subtitle = "${uiState.preferences.themeMode.displayName}, ${uiState.preferences.rawEventRetentionDays}d retention",
+                        title = stringResource(R.string.settings_preferences_title),
+                        subtitle = stringResource(
+                            R.string.settings_preferences_subtitle,
+                            uiState.preferences.themeMode.displayName,
+                            uiState.preferences.rawEventRetentionDays,
+                        ),
                         onClick = onOpenPreferences,
                     )
                     DaylightDivider()
                     SettingsListRow(
                         icon = Icons.Outlined.Notifications,
-                        title = "Notifications",
-                        subtitle = if (uiState.preferences.notificationsEnabled) "Local reminders enabled" else "Local reminders disabled",
+                        title = stringResource(R.string.settings_notifications_title),
+                        subtitle = stringResource(
+                            if (uiState.preferences.notificationsEnabled) {
+                                R.string.settings_notifications_enabled
+                            } else {
+                                R.string.settings_notifications_disabled
+                            },
+                        ),
                         onClick = onOpenNotifications,
                     )
                     DaylightDivider()
                     SettingsListRow(
                         icon = Icons.Outlined.EditNote,
-                        title = "Local notes",
-                        subtitle = "${uiState.notes.size} saved locally",
+                        title = stringResource(R.string.settings_notes_title),
+                        subtitle = pluralStringResource(
+                            R.plurals.settings_notes_subtitle,
+                            uiState.notes.size,
+                            uiState.notes.size,
+                        ),
                         onClick = onOpenNotes,
                     )
                     DaylightDivider()
                     SettingsListRow(
                         icon = Icons.Outlined.Security,
-                        title = "Privacy & data management",
-                        subtitle = "Permissions, local export, and deletion",
+                        title = stringResource(R.string.settings_privacy_title),
+                        subtitle = stringResource(R.string.settings_privacy_subtitle),
                         onClick = onOpenPrivacy,
                     )
                     DaylightDivider()
                     SettingsListRow(
                         icon = Icons.Outlined.BugReport,
-                        title = "Diagnostics",
-                        subtitle = "Permission, battery, and reconciliation status",
+                        title = stringResource(R.string.diagnostics_title),
+                        subtitle = stringResource(R.string.settings_diagnostics_subtitle),
                         onClick = onOpenDiagnostics,
                     )
                     DaylightDivider()
                     SettingsListRow(
                         icon = Icons.Outlined.SystemUpdate,
-                        title = "Updates & releases",
-                        subtitle = "v${BuildConfig.VERSION_NAME} (app stays offline, opens browser / Obtainium)",
+                        title = stringResource(R.string.settings_updates_title),
+                        subtitle = stringResource(R.string.settings_updates_subtitle, BuildConfig.VERSION_NAME),
                         onClick = {
                             runCatching {
                                 context.startActivity(
@@ -175,7 +192,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Text("Review onboarding & permissions", color = colors.textPrimary)
+                    Text(stringResource(R.string.settings_review_onboarding), color = colors.textPrimary)
                 }
             }
         }
@@ -192,7 +209,7 @@ fun GoalsScreen(
     val screenGoal = uiState.preferences.dailyScreenTimeGoalMinutes
     val sleepGoal = uiState.preferences.preferredSleepGoalMinutes
 
-    SettingsScaffold(title = "Goals", onBack = onBack) { padding ->
+    SettingsScaffold(title = stringResource(R.string.settings_goals_title), onBack = onBack) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -204,19 +221,25 @@ fun GoalsScreen(
             item {
                 DaylightCard {
                     Text(
-                        text = "Daily screen-time goal (optional)",
+                        text = stringResource(R.string.settings_screen_goal_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = screenGoal?.let { DaylightFormatters.formatDuration(it) } ?: "Not set",
+                        text = screenGoal?.let { DaylightFormatters.formatDuration(it) }
+                            ?: stringResource(R.string.common_not_set),
                         style = MaterialTheme.typography.headlineSmall,
                         color = colors.primaryAccent,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     DaylightChipFlowRow {
-                        listOf(null to "Off", 180 to "3h", 240 to "4h", 300 to "5h").forEach { (mins, label) ->
+                        listOf(
+                            null to stringResource(R.string.common_off),
+                            180 to stringResource(R.string.common_hours_short, 3),
+                            240 to stringResource(R.string.common_hours_short, 4),
+                            300 to stringResource(R.string.common_hours_short, 5),
+                        ).forEach { (mins, label) ->
                             FilterChip(
                                 selected = screenGoal == mins,
                                 onClick = { viewModel.setDailyScreenGoal(mins) },
@@ -230,19 +253,25 @@ fun GoalsScreen(
             item {
                 DaylightCard {
                     Text(
-                        text = "Preferred sleep duration goal (optional)",
+                        text = stringResource(R.string.settings_sleep_goal_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = sleepGoal?.let { DaylightFormatters.formatDuration(it) } ?: "Not set",
+                        text = sleepGoal?.let { DaylightFormatters.formatDuration(it) }
+                            ?: stringResource(R.string.common_not_set),
                         style = MaterialTheme.typography.headlineSmall,
                         color = colors.sleepAccent,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     DaylightChipFlowRow {
-                        listOf(null to "Off", 420 to "7h", 480 to "8h", 540 to "9h").forEach { (mins, label) ->
+                        listOf(
+                            null to stringResource(R.string.common_off),
+                            420 to stringResource(R.string.common_hours_short, 7),
+                            480 to stringResource(R.string.common_hours_short, 8),
+                            540 to stringResource(R.string.common_hours_short, 9),
+                        ).forEach { (mins, label) ->
                             FilterChip(
                                 selected = sleepGoal == mins,
                                 onClick = { viewModel.setPreferredSleepGoal(mins) },
@@ -258,7 +287,7 @@ fun GoalsScreen(
                 val wake = uiState.preferences.preferredWakeTimeMinutes
                 DaylightCard {
                     Text(
-                        text = "Preferred sleep window (optional)",
+                        text = stringResource(R.string.settings_sleep_window_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                     )
@@ -267,7 +296,7 @@ fun GoalsScreen(
                         text = if (bedtime != null && wake != null) {
                             "${DaylightFormatters.formatMinutesFromMidnight(bedtime)} – ${DaylightFormatters.formatMinutesFromMidnight(wake)}"
                         } else {
-                            "Not configured (automatic detection works without a preset window)"
+                            stringResource(R.string.settings_sleep_window_unset)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textSecondary,
@@ -277,17 +306,17 @@ fun GoalsScreen(
                         FilterChip(
                             selected = bedtime == null && wake == null,
                             onClick = { viewModel.setPreferredSleepWindow(null, null) },
-                            label = { Text("Unset") },
+                            label = { Text(stringResource(R.string.settings_chip_unset)) },
                         )
                         FilterChip(
                             selected = bedtime == 1380 && wake == 420,
                             onClick = { viewModel.setPreferredSleepWindow(1380, 420) },
-                            label = { Text("11 PM – 7 AM") },
+                            label = { Text(stringResource(R.string.settings_chip_window_11_7)) },
                         )
                         FilterChip(
                             selected = bedtime == 0 && wake == 480,
                             onClick = { viewModel.setPreferredSleepWindow(0, 480) },
-                            label = { Text("12 AM – 8 AM") },
+                            label = { Text(stringResource(R.string.settings_chip_window_12_8)) },
                         )
                     }
                 }
@@ -304,7 +333,7 @@ fun PreferencesScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalDaylightColors.current
 
-    SettingsScaffold(title = "Preferences", onBack = onBack) { padding ->
+    SettingsScaffold(title = stringResource(R.string.settings_preferences_title), onBack = onBack) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -316,7 +345,7 @@ fun PreferencesScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Appearance",
+                        text = stringResource(R.string.settings_appearance),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                     )
@@ -345,11 +374,13 @@ fun PreferencesScreen(
                                         color = colors.textPrimary,
                                     )
                                     Text(
-                                        text = when (mode) {
-                                            ThemeMode.CLOUD_MIST -> "Soft sky mist & frosted pearl cards (Default)"
-                                            ThemeMode.MIDNIGHT_SLATE -> "Deep slate surface (#0B1018)"
-                                            ThemeMode.AMOLED_BLACK -> "True black (#000000) for AMOLED displays"
-                                        },
+                                        text = stringResource(
+                                            when (mode) {
+                                                ThemeMode.CLOUD_MIST -> R.string.settings_theme_cloud_mist
+                                                ThemeMode.MIDNIGHT_SLATE -> R.string.settings_theme_midnight_slate
+                                                ThemeMode.AMOLED_BLACK -> R.string.settings_theme_amoled_black
+                                            },
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary,
                                     )
@@ -363,13 +394,13 @@ fun PreferencesScreen(
             item {
                 DaylightCard {
                     Text(
-                        text = "Raw event retention",
+                        text = stringResource(R.string.settings_retention_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Controls how long raw screen events remain in local SQLite. Daily and sleep summaries stay until deleted.",
+                        text = stringResource(R.string.settings_retention_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary,
                     )
@@ -379,7 +410,7 @@ fun PreferencesScreen(
                             FilterChip(
                                 selected = uiState.preferences.rawEventRetentionDays == days,
                                 onClick = { viewModel.setRawEventRetentionDays(days) },
-                                label = { Text("${days}d") },
+                                label = { Text(stringResource(R.string.settings_days_chip, days)) },
                             )
                         }
                     }
@@ -395,12 +426,12 @@ fun PreferencesScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Periodic background sync",
+                                text = stringResource(R.string.settings_bg_sync_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary,
                             )
                             Text(
-                                text = "Off by default for zero background battery use. History still refreshes when you open Daylight.",
+                                text = stringResource(R.string.settings_bg_sync_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                             )
@@ -413,11 +444,13 @@ fun PreferencesScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = if (uiState.preferences.backgroundSyncEnabled) {
-                            "Enabled: OS-scheduled 45-minute reconciliation runs when Android permits."
-                        } else {
-                            "Strict zero-background mode: bedtime battery % is only logged if Daylight was opened within 60m before sleeping."
-                        },
+                        text = stringResource(
+                            if (uiState.preferences.backgroundSyncEnabled) {
+                                R.string.settings_bg_sync_enabled_info
+                            } else {
+                                R.string.settings_bg_sync_disabled_info
+                            },
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textMuted,
                     )
@@ -448,7 +481,7 @@ fun NotificationsScreen(
         onPauseOrDispose { }
     }
 
-    SettingsScaffold(title = "Notifications", onBack = onBack) { padding ->
+    SettingsScaffold(title = stringResource(R.string.settings_notifications_title), onBack = onBack) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -466,12 +499,12 @@ fun NotificationsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Local reminders",
+                                text = stringResource(R.string.settings_local_reminders),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary,
                             )
                             Text(
-                                text = "Generated on-device via Android NotificationManager.",
+                                text = stringResource(R.string.settings_local_reminders_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                             )
@@ -495,19 +528,19 @@ fun NotificationsScreen(
                     ) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Notification permission is not granted on this device.",
+                            text = stringResource(R.string.settings_notification_missing),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.warning,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         TextButton(onClick = { context.startActivity(viewModel.appDetailsIntent()) }) {
-                            Text("Open App Info", color = colors.textPrimary)
+                            Text(stringResource(R.string.common_open_app_info), color = colors.textPrimary)
                         }
                     }
                     if (uiState.preferences.notificationsEnabled && !uiState.preferences.backgroundSyncEnabled) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Periodic background sync is Off, so reminders only check when Daylight opens unless enabled in Preferences.",
+                            text = stringResource(R.string.settings_reminders_bg_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary,
                         )
@@ -518,21 +551,21 @@ fun NotificationsScreen(
             item {
                 DaylightGroupedSection {
                     ToggleRow(
-                        title = "Screen-time goal reached",
+                        title = stringResource(R.string.settings_alert_screen_goal),
                         enabled = uiState.preferences.notificationsEnabled,
                         checked = uiState.preferences.screenGoalAlertEnabled,
                         onCheckedChange = viewModel::setScreenGoalAlertEnabled,
                     )
                     DaylightDivider()
                     ToggleRow(
-                        title = "Sleep schedule reminder",
+                        title = stringResource(R.string.settings_alert_sleep_reminder),
                         enabled = uiState.preferences.notificationsEnabled,
                         checked = uiState.preferences.sleepReminderEnabled,
                         onCheckedChange = viewModel::setSleepReminderEnabled,
                     )
                     DaylightDivider()
                     ToggleRow(
-                        title = "Weekly personal summary",
+                        title = stringResource(R.string.settings_alert_weekly_summary),
                         enabled = uiState.preferences.notificationsEnabled,
                         checked = uiState.preferences.weeklySummaryEnabled,
                         onCheckedChange = viewModel::setWeeklySummaryEnabled,
@@ -551,7 +584,7 @@ fun NotesManagementScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalDaylightColors.current
 
-    SettingsScaffold(title = "Local notes", onBack = onBack) { padding ->
+    SettingsScaffold(title = stringResource(R.string.settings_notes_title), onBack = onBack) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -564,7 +597,13 @@ fun NotesManagementScreen(
             item {
                 DaylightCard {
                     Text(
-                        text = if (uiState.editingNoteId == null) "New local note" else "Edit local note",
+                        text = stringResource(
+                            if (uiState.editingNoteId == null) {
+                                R.string.settings_new_note
+                            } else {
+                                R.string.settings_edit_note
+                            },
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                     )
@@ -572,7 +611,7 @@ fun NotesManagementScreen(
                     OutlinedTextField(
                         value = uiState.noteTitleDraft,
                         onValueChange = viewModel::onNoteTitleChanged,
-                        label = { Text("Title (optional)") },
+                        label = { Text(stringResource(R.string.common_note_title_label)) },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -587,7 +626,7 @@ fun NotesManagementScreen(
                     OutlinedTextField(
                         value = uiState.noteContentDraft,
                         onValueChange = viewModel::onNoteContentChanged,
-                        label = { Text("Observation or routine note") },
+                        label = { Text(stringResource(R.string.common_note_content_label)) },
                         minLines = 2,
                         maxLines = 4,
                         shape = RoundedCornerShape(10.dp),
@@ -611,7 +650,15 @@ fun NotesManagementScreen(
                                 contentColor = colors.buttonPrimaryContent,
                             ),
                         ) {
-                            Text(if (uiState.editingNoteId == null) "Save note" else "Update note")
+                            Text(
+                                stringResource(
+                                    if (uiState.editingNoteId == null) {
+                                        R.string.common_save_note
+                                    } else {
+                                        R.string.common_update_note
+                                    },
+                                ),
+                            )
                         }
                         if (uiState.editingNoteId != null) {
                             OutlinedButton(
@@ -619,7 +666,7 @@ fun NotesManagementScreen(
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                             ) {
-                                Text("Cancel")
+                                Text(stringResource(R.string.common_cancel))
                             }
                         }
                     }
@@ -630,8 +677,8 @@ fun NotesManagementScreen(
                 item {
                     EmptyStateCard(
                         icon = Icons.Outlined.EditNote,
-                        title = "No local notes saved",
-                        message = "Notes added from Home, Sleep details, or here stay inside your private database.",
+                        title = stringResource(R.string.settings_no_notes_title),
+                        message = stringResource(R.string.settings_no_notes_message),
                     )
                 }
             } else {
@@ -654,7 +701,11 @@ fun NotesManagementScreen(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = "${note.date}, ${DaylightFormatters.formatTimestamp(note.updatedAt)}",
+                                        text = stringResource(
+                                            R.string.settings_note_meta,
+                                            note.date,
+                                            DaylightFormatters.formatTimestamp(note.updatedAt),
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary,
                                     )
@@ -669,7 +720,7 @@ fun NotesManagementScreen(
                                     IconButton(onClick = { viewModel.startEditingNote(note) }) {
                                         Icon(
                                             imageVector = Icons.Outlined.Edit,
-                                            contentDescription = "Edit note",
+                                            contentDescription = stringResource(R.string.settings_edit_note_cd),
                                             tint = colors.textSecondary,
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -677,7 +728,7 @@ fun NotesManagementScreen(
                                     IconButton(onClick = { viewModel.deleteNote(note.id) }) {
                                         Icon(
                                             imageVector = Icons.Outlined.DeleteOutline,
-                                            contentDescription = "Delete note",
+                                            contentDescription = stringResource(R.string.settings_delete_note_cd),
                                             tint = colors.error,
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -713,7 +764,10 @@ fun SettingsScaffold(
                     },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(R.string.common_back),
+                            )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(

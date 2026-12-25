@@ -15,6 +15,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -22,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.daylight.app.R
 import com.daylight.app.ui.components.BottomNavDestination
 import com.daylight.app.ui.components.DaylightBottomNavBar
 import com.daylight.app.ui.diagnostics.DiagnosticsScreen
@@ -40,18 +42,17 @@ import com.daylight.app.ui.theme.LocalDaylightColors
 import com.daylight.app.ui.usage.AppDetailsScreen
 import com.daylight.app.ui.usage.UsageScreen
 
-private val primaryDestinations = listOf(
-    BottomNavDestination(DaylightRoutes.HOME, "Home", Icons.Outlined.Home),
-    BottomNavDestination(DaylightRoutes.SLEEP, "Sleep", Icons.Outlined.Bedtime),
-    BottomNavDestination(DaylightRoutes.USAGE, "Usage", Icons.Outlined.BarChart),
-    BottomNavDestination(DaylightRoutes.INSIGHTS, "Insights", Icons.Outlined.Insights),
-)
-
 @Composable
 fun DaylightNavHost(
     startDestination: String,
     modifier: Modifier = Modifier,
 ) {
+    val primaryDestinations = listOf(
+        BottomNavDestination(DaylightRoutes.HOME, stringResource(R.string.nav_home), Icons.Outlined.Home),
+        BottomNavDestination(DaylightRoutes.SLEEP, stringResource(R.string.nav_sleep), Icons.Outlined.Bedtime),
+        BottomNavDestination(DaylightRoutes.USAGE, stringResource(R.string.nav_usage), Icons.Outlined.BarChart),
+        BottomNavDestination(DaylightRoutes.INSIGHTS, stringResource(R.string.nav_insights), Icons.Outlined.Insights),
+    )
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route

@@ -54,11 +54,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.daylight.app.R
 import com.daylight.app.core.utilities.DaylightFormatters
 import com.daylight.app.data.entities.HourlyUsageEntity
 import com.daylight.app.ui.theme.LocalDaylightColors
@@ -304,7 +308,7 @@ fun ApplicationUsageRow(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "$percentageOfRecordedApps%",
+                    text = stringResource(R.string.common_percent_value, percentageOfRecordedApps),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.textSecondary,
                 )
@@ -348,13 +352,22 @@ fun HourlyUsageBarChart(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "${DaylightFormatters.formatMinutesFromMidnight(activeInfo.hourOfDay * 60)} – ${DaylightFormatters.formatMinutesFromMidnight(((activeInfo.hourOfDay + 1) % 24) * 60)}",
+                    text = stringResource(
+                        R.string.component_hourly_range,
+                        DaylightFormatters.formatMinutesFromMidnight(activeInfo.hourOfDay * 60),
+                        DaylightFormatters.formatMinutesFromMidnight(((activeInfo.hourOfDay + 1) % 24) * 60),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                     maxLines = 1,
                 )
                 DaylightCalloutBadge(
-                    text = "${DaylightFormatters.formatDuration(activeInfo.screenOnMinutes)}, ${activeInfo.unlockCount} unlocks",
+                    text = pluralStringResource(
+                        R.plurals.component_hourly_summary,
+                        activeInfo.unlockCount,
+                        DaylightFormatters.formatDuration(activeInfo.screenOnMinutes),
+                        activeInfo.unlockCount,
+                    ),
                 )
             }
         }
@@ -404,10 +417,18 @@ fun HourlyUsageBarChart(
                     } else {
                         0.03f
                     }
-                    val hourRangeLabel =
-                        "${DaylightFormatters.formatMinutesFromMidnight(entry.hourOfDay * 60)} to ${DaylightFormatters.formatMinutesFromMidnight(((entry.hourOfDay + 1) % 24) * 60)}"
-                    val hourAccessLabel =
-                        "$hourRangeLabel: ${DaylightFormatters.formatDuration(entry.screenOnMinutes)}, ${entry.unlockCount} unlocks"
+                    val hourRangeLabel = stringResource(
+                        R.string.component_hourly_range_spoken,
+                        DaylightFormatters.formatMinutesFromMidnight(entry.hourOfDay * 60),
+                        DaylightFormatters.formatMinutesFromMidnight(((entry.hourOfDay + 1) % 24) * 60),
+                    )
+                    val hourAccessLabel = pluralStringResource(
+                        R.plurals.component_hourly_a11y,
+                        entry.unlockCount,
+                        hourRangeLabel,
+                        DaylightFormatters.formatDuration(entry.screenOnMinutes),
+                        entry.unlockCount,
+                    )
 
                     Box(
                         modifier = Modifier
@@ -441,7 +462,7 @@ fun HourlyUsageBarChart(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            listOf("12a", "6a", "12p", "6p", "11p").forEach { label ->
+            stringArrayResource(R.array.usage_hourly_axis_labels).forEach { label ->
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
@@ -502,7 +523,7 @@ fun DailyTrendBarChart(
                     text = if (selectedEntry.second > 0) {
                         DaylightFormatters.formatDuration(selectedEntry.second)
                     } else {
-                        "0m"
+                        stringResource(R.string.component_chart_zero_minutes)
                     },
                 )
             }
@@ -607,6 +628,11 @@ fun DailyTrendBarChart(
                     val isSelected = idx == selectedIndex
                     val barDateLabel = runCatching { LocalDate.parse(rawDate).format(barDateFormatter) }
                         .getOrElse { rawDate }
+                    val barAccessLabel = stringResource(
+                        R.string.component_chart_date_value,
+                        barDateLabel,
+                        DaylightFormatters.formatDuration(mins),
+                    )
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -614,7 +640,7 @@ fun DailyTrendBarChart(
                             .semantics(mergeDescendants = true) {
                                 role = Role.Button
                                 selected = isSelected
-                                contentDescription = "$barDateLabel: ${DaylightFormatters.formatDuration(mins)}"
+                                contentDescription = barAccessLabel
                             }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.7] — 2026-12-25 (`versionCode 10`)
+### Production Readiness Hardening, Local JSON Backup/Restore & Strings Externalization
+- **Local JSON Backup & Transactional Restore (`LocalBackupManager`):** Added **Export Backup** (`CreateDocument("application/json")`) and **Restore Backup** (`OpenDocument`) under `Settings -> Privacy & data`, using built-in `org.json` with a `10 MB` cap, strict `formatVersion = 1` validation, bounded field sanitization, `@Transaction` atomic merge, idempotent duplicate skipping, and tombstone respect so deleted sleep sessions are never resurrected.
+- **Compose UI Resource Externalization (`strings.xml`):** Extracted static UI labels across all screens and chart components into `res/values/strings.xml` with proper `<plurals>` and `formatted="false"` flags for localization readiness and zero Lint resource warnings.
+- **Diagnostic Privacy & CI Toolchain Updates:** Sanitized `UsageSyncEngine` exception categories stored in `DiagnosticLogEntity` / `UsageSyncOutcome.Failed`, updated `.github/workflows/android-ci.yml` to `actions/checkout@v7`, `actions/setup-java@v6`, and `actions/upload-artifact@v7` (Node 24), and added root [LICENSE](LICENSE) (MIT) and [PRIVACY.md](PRIVACY.md).
+- **Verification:** `51 / 51` JVM/Robolectric tests pass (`0` failed, `0` skipped), `0` Lint errors and `0` code/resource warnings, `0` `unslop-anything` mobile findings across `75` files, and `3.3 MB` signed release APK passes `aapt2` and `apksigner` verification.
+
 ## [1.0.6] — 2026-12-25 (`versionCode 9`)
 ### Public Releases, Consistent Keystore & External OTA Updates
 - **Public Signed GitHub Releases & Obtainium OTA:** Made `Israr-khairati/daylight` public and updated `.github/workflows/android-ci.yml` to verify `apksigner` certificates, upload workflow APK artifacts, and auto-publish signed `Daylight-v<version>-release.apk` + `SHA256SUMS.txt` assets to GitHub Releases on `v*` tags (`DAYLIGHT_KEYSTORE_*` repository secrets matching local dev signing key `7d696dc5...92e`).

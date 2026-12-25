@@ -1,9 +1,9 @@
 # OnePlus Nord 4 — Physical Device Validation Checklist (Pending Manual Execution)
 
-> **Status:** **PENDING** — No physical OnePlus Nord 4 was connected to the build VM (`adb devices` empty). Complete these checks directly on your device after installing `Daylight-v1.0.6-release.apk`.
+> **Status:** **PENDING** — No physical OnePlus Nord 4 was connected to the build VM (`adb devices` empty). Complete these checks directly on your device after installing `Daylight-v1.0.7-release.apk`.
 
 ## 1. Installation & Permissions (OxygenOS 14 / 15)
-- [ ] Install `Daylight-v1.0.6-release.apk` (`versionName 1.0.6`, `versionCode 9`) on OnePlus Nord 4 (verified clean in-place upgrade over v1.0.5 via matching signing certificate).
+- [ ] Install `Daylight-v1.0.7-release.apk` (`versionName 1.0.7`, `versionCode 10`) on OnePlus Nord 4 (verified clean in-place upgrade over v1.0.6 via matching signing certificate).
 - [ ] Optionally run `./gradlew connectedDebugAndroidTest` via USB ADB to execute `DaylightDeviceInstrumentationTest` (`Room` + `WorkManager` + hardware `PdfDocument`) directly on device.
 - [ ] Verify onboarding Steps 1–5 render cleanly in **Cloud Mist** default theme and Material You monochrome adaptive launcher icon renders cleanly.
 - [ ] Grant **Usage Access**; verify the "Toggle greyed out -> App Info -> Allow restricted settings" guide works if sideload restriction appears.
@@ -23,7 +23,7 @@
 - [ ] Switch between **Cloud Mist**, **Midnight Slate**, and **True Black AMOLED** and test **Periodic background sync** (`Off` by default) in `Settings -> Preferences`.
 - [ ] Create/edit/delete a local note from Home, Sleep Details, and Settings -> Local Notes.
 - [ ] Delete a sleep session and verify `Diagnostics -> Run Reconciliation Now` does not restore it.
-- [ ] Export CSV and PDF via `Settings -> Privacy & Data Management` and open both files locally (verifying PDF text wrapping and readability).
+- [ ] Export CSV, PDF, and JSON Backup via `Settings -> Privacy & data`, open CSV/PDF locally, and test `Restore Backup` (confirming duplicates skipped and deleted sessions remain absent).
 
 ## 4. Performance & Battery Observations
 - [ ] Verify warm launch feels under 2 seconds and dashboard/history scrolling is smooth.

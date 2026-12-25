@@ -53,11 +53,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.daylight.app.R
 import com.daylight.app.ui.components.DaylightCard
 import com.daylight.app.ui.components.DaylightDivider
 import com.daylight.app.ui.components.DaylightGroupedSection
@@ -105,7 +107,11 @@ fun OnboardingScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "Step ${uiState.currentStep + 1} of ${uiState.totalSteps}",
+            text = stringResource(
+                R.string.onboarding_step_progress,
+                uiState.currentStep + 1,
+                uiState.totalSteps,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = colors.textSecondary,
         )
@@ -161,18 +167,20 @@ fun OnboardingScreen(
                     onClick = viewModel::previousStep,
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Text("Back", color = colors.textSecondary)
+                    Text(stringResource(R.string.common_back), color = colors.textSecondary)
                 }
             } else {
                 Spacer(modifier = Modifier.width(64.dp))
             }
 
             if (uiState.currentStep < uiState.totalSteps - 1) {
-                val primaryLabel = if (uiState.currentStep == 3 && !uiState.permissionState.hasUsageAccess) {
-                    "Skip for now"
-                } else {
-                    "Continue"
-                }
+                val primaryLabel = stringResource(
+                    if (uiState.currentStep == 3 && !uiState.permissionState.hasUsageAccess) {
+                        R.string.onboarding_skip
+                    } else {
+                        R.string.onboarding_continue
+                    },
+                )
                 Button(
                     onClick = viewModel::nextStep,
                     shape = RoundedCornerShape(50),
@@ -199,7 +207,7 @@ fun OnboardingScreen(
                     ),
                 ) {
                     Text(
-                        "Open Dashboard",
+                        stringResource(R.string.onboarding_open_dashboard),
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
@@ -215,23 +223,23 @@ private fun WelcomeStep() {
     val colors = LocalDaylightColors.current
     DaylightHorizonMark(modifier = Modifier.padding(bottom = 16.dp))
     Text(
-        text = "Welcome to Daylight",
+        text = stringResource(R.string.onboarding_welcome_title),
         style = MaterialTheme.typography.headlineMedium,
         color = colors.textPrimary,
     )
     Spacer(modifier = Modifier.height(6.dp))
     Text(
-        text = "An offline-first personal dashboard for screen habits and estimated rest windows.",
+        text = stringResource(R.string.onboarding_welcome_subtitle),
         style = MaterialTheme.typography.bodyLarge,
         color = colors.textSecondary,
     )
     Spacer(modifier = Modifier.height(20.dp))
     DaylightGroupedSection {
-        OnboardingFactRow("Automatic daily screen-time and app usage summaries")
+        OnboardingFactRow(stringResource(R.string.onboarding_welcome_fact_1))
         DaylightDivider()
-        OnboardingFactRow("Estimated sleep windows inferred from phone inactivity")
+        OnboardingFactRow(stringResource(R.string.onboarding_welcome_fact_2))
         DaylightDivider()
-        OnboardingFactRow("Deterministic weekly and routine insights computed locally")
+        OnboardingFactRow(stringResource(R.string.onboarding_welcome_fact_3))
     }
 }
 
@@ -241,25 +249,25 @@ private fun SleepEstimationStep() {
     OnboardingStepHeader(
         icon = Icons.Outlined.Bedtime,
         accent = colors.sleepAccent,
-        title = "How Sleep Estimation Works",
-        subtitle = "Daylight analyses device interactive and non-interactive events automatically, with no manual timers.",
+        title = stringResource(R.string.onboarding_sleep_title),
+        subtitle = stringResource(R.string.onboarding_sleep_subtitle),
     )
     Spacer(modifier = Modifier.height(20.dp))
     DaylightCard {
         Text(
-            text = "Important limitations",
+            text = stringResource(R.string.onboarding_sleep_limitations_title),
             style = MaterialTheme.typography.titleSmall,
             color = colors.sleepAccent,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Phone inactivity is not proof of sleep and is not a medical measurement. Reading a physical book, watching TV, or powering off your phone can look similar to sleep.",
+            text = stringResource(R.string.onboarding_sleep_limitations_body),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary,
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "Every estimate includes a transparent confidence score and explanation.",
+            text = stringResource(R.string.onboarding_sleep_confidence_note),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textPrimary,
         )
@@ -272,18 +280,18 @@ private fun PrivacyStep() {
     OnboardingStepHeader(
         icon = Icons.Outlined.VerifiedUser,
         accent = colors.primaryAccent,
-        title = "Built to Stay Offline",
-        subtitle = "Everything Daylight processes stays inside private local storage on your device.",
+        title = stringResource(R.string.onboarding_privacy_title),
+        subtitle = stringResource(R.string.onboarding_privacy_subtitle),
     )
     Spacer(modifier = Modifier.height(20.dp))
     DaylightGroupedSection {
-        OnboardingFactRow("Zero internet permission. The app cannot contact external servers.")
+        OnboardingFactRow(stringResource(R.string.onboarding_privacy_fact_1))
         DaylightDivider()
-        OnboardingFactRow("No user accounts, cloud backups, or third-party analytics.")
+        OnboardingFactRow(stringResource(R.string.onboarding_privacy_fact_2))
         DaylightDivider()
-        OnboardingFactRow("No access to messages, notification content, or browsing history.")
+        OnboardingFactRow(stringResource(R.string.onboarding_privacy_fact_3))
         DaylightDivider()
-        OnboardingFactRow("Delete individual sessions or clear all records anytime.")
+        OnboardingFactRow(stringResource(R.string.onboarding_privacy_fact_4))
     }
 }
 
@@ -300,24 +308,32 @@ private fun UsageAccessStep(
     OnboardingStepHeader(
         icon = if (hasUsageAccess) Icons.Outlined.CheckCircle else Icons.Outlined.Lock,
         accent = if (hasUsageAccess) colors.primaryAccent else colors.warning,
-        title = "Usage Access Permission",
-        subtitle = "Android requires Usage Access so Daylight can read historical screen transitions and app usage durations.",
+        title = stringResource(R.string.onboarding_usage_title),
+        subtitle = stringResource(R.string.onboarding_usage_subtitle),
     )
     Spacer(modifier = Modifier.height(20.dp))
 
     DaylightCard {
         Text(
-            text = if (hasUsageAccess) "Status: Usage Access Granted" else "Status: Not Granted Yet",
+            text = stringResource(
+                if (hasUsageAccess) {
+                    R.string.onboarding_usage_status_granted
+                } else {
+                    R.string.onboarding_usage_status_missing
+                },
+            ),
             style = MaterialTheme.typography.titleSmall,
             color = if (hasUsageAccess) colors.primaryAccent else colors.warning,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = if (hasUsageAccess) {
-                "You are ready to proceed. Daylight checks permissions automatically whenever you return from Settings."
-            } else {
-                "Open Android Usage Access settings, select Daylight, and enable \"Permit usage access\"."
-            },
+            text = stringResource(
+                if (hasUsageAccess) {
+                    R.string.onboarding_usage_body_granted
+                } else {
+                    R.string.onboarding_usage_body_missing
+                },
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary,
         )
@@ -334,7 +350,7 @@ private fun UsageAccessStep(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp),
             ) {
-                Text("Open Usage Access Settings", fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.onboarding_usage_open_settings), fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -355,7 +371,7 @@ private fun UsageAccessStep(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Toggle greyed out on Android 13–15?",
+                        text = stringResource(R.string.onboarding_restricted_title),
                         style = MaterialTheme.typography.titleSmall,
                         color = colors.textPrimary,
                         modifier = Modifier.weight(1f),
@@ -370,7 +386,7 @@ private fun UsageAccessStep(
                     Column {
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Standalone APKs on Android 13–15 (including OxygenOS on OnePlus Nord 4) restrict Usage Access by default:\n1. Open Daylight App Info below.\n2. Tap the top-right three-dot menu.\n3. Choose \"Allow restricted settings\".\n4. Return and enable Usage Access.",
+                            text = stringResource(R.string.onboarding_restricted_steps),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary,
                         )
@@ -384,7 +400,7 @@ private fun UsageAccessStep(
                                 contentColor = colors.textPrimary,
                             ),
                         ) {
-                            Text("Open App Info")
+                            Text(stringResource(R.string.common_open_app_info))
                         }
                     }
                 }
@@ -401,27 +417,43 @@ private fun InitialAnalysisStep(
     OnboardingStepHeader(
         icon = Icons.Outlined.Shield,
         accent = if (hasUsageAccess) colors.primaryAccent else colors.warning,
-        title = if (hasUsageAccess) "Ready for Local Analysis" else "Limited Mode Selected",
-        subtitle = if (hasUsageAccess) {
-            "Usage Access is active. Daylight never invents missing history; real statistics appear once activity is processed."
-        } else {
-            "You can explore Daylight in limited mode without Usage Access and grant permission anytime from Home or Settings."
-        },
+        title = stringResource(
+            if (hasUsageAccess) {
+                R.string.onboarding_ready_title_granted
+            } else {
+                R.string.onboarding_ready_title_limited
+            },
+        ),
+        subtitle = stringResource(
+            if (hasUsageAccess) {
+                R.string.onboarding_ready_subtitle_granted
+            } else {
+                R.string.onboarding_ready_subtitle_limited
+            },
+        ),
     )
     Spacer(modifier = Modifier.height(20.dp))
     DaylightCard {
         Text(
-            text = if (hasUsageAccess) "Local engine ready" else "Permission needed for automatic tracking",
+            text = stringResource(
+                if (hasUsageAccess) {
+                    R.string.onboarding_ready_card_title_granted
+                } else {
+                    R.string.onboarding_ready_card_title_limited
+                },
+            ),
             style = MaterialTheme.typography.titleSmall,
             color = colors.textPrimary,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = if (hasUsageAccess) {
-                "Your local SQLite database, DataStore preferences, and background reconciliation are ready. Historical UsageEvents will be analysed upon entering the dashboard."
-            } else {
-                "Until Usage Access is enabled, Sleep and Screen Time cards honestly show empty states instead of fabricated numbers."
-            },
+            text = stringResource(
+                if (hasUsageAccess) {
+                    R.string.onboarding_ready_card_body_granted
+                } else {
+                    R.string.onboarding_ready_card_body_limited
+                },
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary,
         )

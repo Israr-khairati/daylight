@@ -1,4 +1,369 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Daylight</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_sleep">Sleep</string>
+    <string name="nav_usage">Usage</string>
+    <string name="nav_insights">Insights</string>
+
+    <!-- Common labels -->
+    <string name="common_back">Back</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_no_data">No data</string>
+    <string name="common_insufficient_data">Insufficient data</string>
+    <string name="common_not_set">Not set</string>
+    <string name="common_off">Off</string>
+    <string name="common_hours_short">%1$dh</string>
+    <string name="common_open_app_info">Open App Info</string>
+    <string name="common_save_note">Save note</string>
+    <string name="common_update_note">Update note</string>
+    <string name="common_note_title_label">Title (optional)</string>
+    <string name="common_note_content_label">Observation or routine note</string>
+    <string name="common_same_as_previous">Same as previous</string>
+    <string name="common_confidence_high">High</string>
+    <string name="common_confidence_medium">Medium</string>
+    <string name="common_confidence_low">Low</string>
+    <string name="common_charging">Charging</string>
+    <string name="common_discharging">Discharging</string>
+    <string name="common_percent_value">%1$d%%</string>
+    <string name="common_percent_of_goal">of goal</string>
+    <string name="common_30_day_total">30-day total</string>
+
+    <!-- Reusable components -->
+    <string name="component_confidence_unavailable">Confidence unavailable</string>
+    <string name="component_confidence_high_score">High confidence (%1$d)</string>
+    <string name="component_confidence_medium_score">Medium confidence (%1$d)</string>
+    <string name="component_confidence_low_score">Low confidence (%1$d)</string>
+    <string name="component_usage_access_active">Usage Access active</string>
+    <string name="component_usage_access_needed">Usage Access needed</string>
+    <string name="component_usage_access_active_desc">Daylight reads screen and app activity strictly on-device with zero internet access.</string>
+    <string name="component_usage_access_needed_desc">Enable Usage Access so Daylight can analyse screen time and overnight inactivity locally. Existing data stays intact.</string>
+    <string name="component_grant_access">Grant Access</string>
+    <string name="component_app_info">App Info</string>
+    <string name="component_chart_no_session">No session</string>
+    <string name="component_chart_no_sleep_session">No sleep session</string>
+    <string name="component_chart_zero_minutes">0m</string>
+    <string name="component_chart_date_value">%1$s: %2$s</string>
+    <string name="component_hourly_range">%1$s – %2$s</string>
+    <string name="component_hourly_range_spoken">%1$s to %2$s</string>
+    <plurals name="component_hourly_summary">
+        <item quantity="one">%1$s, %2$d unlock</item>
+        <item quantity="other">%1$s, %2$d unlocks</item>
+    </plurals>
+    <plurals name="component_hourly_a11y">
+        <item quantity="one">%1$s: %2$s, %3$d unlock</item>
+        <item quantity="other">%1$s: %2$s, %3$d unlocks</item>
+    </plurals>
+    <string-array name="usage_hourly_axis_labels">
+        <item>12a</item>
+        <item>6a</item>
+        <item>12p</item>
+        <item>6p</item>
+        <item>11p</item>
+    </string-array>
+
+    <!-- Onboarding -->
+    <string name="onboarding_step_progress">Step %1$d of %2$d</string>
+    <string name="onboarding_skip">Skip for now</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_open_dashboard">Open Dashboard</string>
+    <string name="onboarding_welcome_title">Welcome to Daylight</string>
+    <string name="onboarding_welcome_subtitle">An offline-first personal dashboard for screen habits and estimated rest windows.</string>
+    <string name="onboarding_welcome_fact_1">Automatic daily screen-time and app usage summaries</string>
+    <string name="onboarding_welcome_fact_2">Estimated sleep windows inferred from phone inactivity</string>
+    <string name="onboarding_welcome_fact_3">Deterministic weekly and routine insights computed locally</string>
+    <string name="onboarding_sleep_title">How Sleep Estimation Works</string>
+    <string name="onboarding_sleep_subtitle">Daylight analyses device interactive and non-interactive events automatically, with no manual timers.</string>
+    <string name="onboarding_sleep_limitations_title">Important limitations</string>
+    <string name="onboarding_sleep_limitations_body">Phone inactivity is not proof of sleep and is not a medical measurement. Reading a physical book, watching TV, or powering off your phone can look similar to sleep.</string>
+    <string name="onboarding_sleep_confidence_note">Every estimate includes a transparent confidence score and explanation.</string>
+    <string name="onboarding_privacy_title">Built to Stay Offline</string>
+    <string name="onboarding_privacy_subtitle">Everything Daylight processes stays inside private local storage on your device.</string>
+    <string name="onboarding_privacy_fact_1">Zero internet permission. The app cannot contact external servers.</string>
+    <string name="onboarding_privacy_fact_2">No user accounts, cloud backups, or third-party analytics.</string>
+    <string name="onboarding_privacy_fact_3">No access to messages, notification content, or browsing history.</string>
+    <string name="onboarding_privacy_fact_4">Delete individual sessions or clear all records anytime.</string>
+    <string name="onboarding_usage_title">Usage Access Permission</string>
+    <string name="onboarding_usage_subtitle">Android requires Usage Access so Daylight can read historical screen transitions and app usage durations.</string>
+    <string name="onboarding_usage_status_granted">Status: Usage Access Granted</string>
+    <string name="onboarding_usage_status_missing">Status: Not Granted Yet</string>
+    <string name="onboarding_usage_body_granted">You are ready to proceed. Daylight checks permissions automatically whenever you return from Settings.</string>
+    <string name="onboarding_usage_body_missing">Open Android Usage Access settings, select Daylight, and enable \"Permit usage access\".</string>
+    <string name="onboarding_usage_open_settings">Open Usage Access Settings</string>
+    <string name="onboarding_restricted_title">Toggle greyed out on Android 13–15?</string>
+    <string name="onboarding_restricted_steps">Standalone APKs on Android 13–15 (including OxygenOS on OnePlus Nord 4) restrict Usage Access by default:\n1. Open Daylight App Info below.\n2. Tap the top-right three-dot menu.\n3. Choose \"Allow restricted settings\".\n4. Return and enable Usage Access.</string>
+    <string name="onboarding_ready_title_granted">Ready for Local Analysis</string>
+    <string name="onboarding_ready_title_limited">Limited Mode Selected</string>
+    <string name="onboarding_ready_subtitle_granted">Usage Access is active. Daylight never invents missing history; real statistics appear once activity is processed.</string>
+    <string name="onboarding_ready_subtitle_limited">You can explore Daylight in limited mode without Usage Access and grant permission anytime from Home or Settings.</string>
+    <string name="onboarding_ready_card_title_granted">Local engine ready</string>
+    <string name="onboarding_ready_card_title_limited">Permission needed for automatic tracking</string>
+    <string name="onboarding_ready_card_body_granted">Your local SQLite database, DataStore preferences, and background reconciliation are ready. Historical UsageEvents will be analysed upon entering the dashboard.</string>
+    <string name="onboarding_ready_card_body_limited">Until Usage Access is enabled, Sleep and Screen Time cards honestly show empty states instead of fabricated numbers.</string>
+
+    <!-- Home -->
+    <string name="home_note_sheet_title">New local note</string>
+    <string name="home_note_sheet_subtitle">Saved privately in your local database.</string>
+    <string name="home_settings_cd">Settings</string>
+    <string name="home_sleep_empty_title">Last night sleep</string>
+    <string name="home_sleep_empty_granted">No prolonged overnight inactivity window detected yet.</string>
+    <string name="home_sleep_empty_missing">Enable Usage Access so Daylight can estimate overnight inactivity locally.</string>
+    <string name="home_open_sleep">Open Sleep</string>
+    <string name="home_last_night">Last night</string>
+    <string name="home_delta_plus_previous">+%1$s vs previous</string>
+    <string name="home_delta_minus_previous">-%1$s vs previous</string>
+    <string name="home_bedtime_label">Bedtime %1$s</string>
+    <string name="home_wake_label">Wake %1$s</string>
+    <string name="home_sleep_confidence_summary">Estimated sleep window (%1$s confidence, %2$d)</string>
+    <string name="home_view_sleep_details_cd">View sleep details</string>
+    <string name="home_screen_time_today">Screen time today</string>
+    <string name="home_screen_time_empty_granted">No screen-on events recorded for today yet.</string>
+    <string name="home_screen_time_empty_missing">Enable Usage Access to track today\'s screen time locally.</string>
+    <string name="home_open_usage">Open Usage</string>
+    <string name="home_delta_lower_yesterday">%1$d%% lower vs yesterday</string>
+    <string name="home_delta_higher_yesterday">+%1$d%% higher vs yesterday</string>
+    <string name="home_delta_same_yesterday">Same as yesterday</string>
+    <string name="home_daily_goal_value">Daily goal %1$s</string>
+    <string name="home_of_avg">of avg</string>
+    <string name="home_add_note">Add note</string>
+    <string name="home_todays_activity">Today\'s activity</string>
+    <string name="home_most_used_app">Most-used app</string>
+    <plurals name="home_apps_used_today">
+        <item quantity="one">%1$d app used today</item>
+        <item quantity="other">%1$d apps used today</item>
+    </plurals>
+    <string name="home_waiting_app_activity">Waiting for app activity</string>
+    <string name="home_app_duration_format">%1$s (%2$s)</string>
+    <string name="home_longest_break">Longest phone-free break</string>
+    <plurals name="home_unlocks_today">
+        <item quantity="one">%1$d unlock today</item>
+        <item quantity="other">%1$d unlocks today</item>
+    </plurals>
+    <string name="home_first_pickup">First pickup</string>
+    <string name="home_last_activity">Last activity %1$s</string>
+    <string name="home_battery">Battery</string>
+    <string name="home_daily_insight">Daily insight</string>
+    <string name="home_notes_title">Notes</string>
+    <string name="home_view_all">View all</string>
+    <string name="home_notes_empty">No notes saved yet. Record sleep observations or routine changes locally.</string>
+
+    <!-- Sleep -->
+    <string name="sleep_subtitle">Estimated from phone inactivity, not medical sleep.</string>
+    <string name="sleep_empty_title">No sleep sessions recorded</string>
+    <string name="sleep_empty_message">Prolonged inactivity windows (3h to 14h) appear once screen events are processed.</string>
+    <string name="sleep_latest_window">Latest sleep window</string>
+    <string name="sleep_delta_plus">+%1$s</string>
+    <string name="sleep_delta_minus">-%1$s</string>
+    <string name="sleep_delta_same">Same</string>
+    <string name="sleep_confidence_badge">Confidence: %1$s (%2$d)</string>
+    <plurals name="sleep_brief_wake">
+        <item quantity="one">%1$d brief wake (%2$dm)</item>
+        <item quantity="other">%1$d brief wakes (%2$dm)</item>
+    </plurals>
+    <string name="sleep_uninterrupted">Uninterrupted</string>
+    <string name="sleep_last_7_nights">Last 7 nights</string>
+    <string name="sleep_goal_badge">Goal %1$s</string>
+    <string name="sleep_schedule_averages">Schedule &amp; averages</string>
+    <string name="sleep_7_day_avg">7-day average</string>
+    <string name="sleep_need_2_nights">Need 2+ nights</string>
+    <string name="sleep_goal">Sleep goal</string>
+    <string name="sleep_bedtime_consistency">Bedtime consistency</string>
+    <string name="sleep_wake_consistency">Wake-up consistency</string>
+    <string name="sleep_average_time">Average %1$s</string>
+    <string name="sleep_needs_3_nights">Needs 3+ primary nights</string>
+    <string name="sleep_recorded_sessions">Recorded sessions</string>
+    <string name="sleep_daytime_nap">Daytime nap</string>
+    <string name="sleep_primary_sleep">Primary sleep</string>
+    <string name="sleep_session_meta">%1$s, conf. %2$d</string>
+    <string name="sleep_session_details_cd">Session details</string>
+    <string name="sleep_details_title">Sleep window details</string>
+    <string name="sleep_session_unavailable">Session unavailable</string>
+    <string name="sleep_session_unavailable_msg">This sleep record could not be found or was deleted locally.</string>
+    <string name="sleep_details_disclaimer">Estimated sleep window based on phone activity</string>
+    <string name="sleep_interruptions">Interruptions</string>
+    <string name="sleep_interruptions_total">%1$dm total</string>
+    <string name="sleep_data_completeness">Data completeness</string>
+    <string name="sleep_observed_battery">Observed battery</string>
+    <string name="sleep_confidence_breakdown">Confidence breakdown</string>
+    <string name="sleep_session_note">Session note</string>
+    <string name="sleep_add_personal_note">Add a personal note</string>
+    <string name="sleep_delete_record">Delete sleep record</string>
+
+    <!-- Usage -->
+    <string name="usage_screen_title">Screen time</string>
+    <string name="usage_screen_subtitle">Daily usage and launcher-visible apps</string>
+    <string name="usage_refresh_cd">Refresh usage</string>
+    <string name="usage_delta_lower_previous">%1$d%% lower vs previous</string>
+    <string name="usage_delta_higher_previous">+%1$d%% vs previous</string>
+    <plurals name="usage_unlocks_longest_break">
+        <item quantity="one">%1$d unlock, longest break %2$s</item>
+        <item quantity="other">%1$d unlocks, longest break %2$s</item>
+    </plurals>
+    <string name="usage_night_usage">Night usage (11 PM to 6 AM)</string>
+    <string name="usage_7_day_avg">7-day daily average</string>
+    <string name="usage_needs_2_days">Needs 2+ days of history</string>
+    <string name="usage_hourly_activity">Hourly activity</string>
+    <string name="usage_hourly_hint">Tap any hour to inspect duration and unlocks</string>
+    <string name="usage_recent_daily_history">Recent daily history</string>
+    <string name="usage_applications_title">Applications</string>
+    <string name="usage_applications_subtitle">Foreground duration per app is tracked separately from total screen-on time.</string>
+    <string name="usage_no_apps_title">No application usage</string>
+    <string name="usage_no_apps_for_date">No user-facing app usage recorded for %1$s.</string>
+    <string name="usage_no_apps_permission">Enable Usage Access so Daylight can retrieve local app durations.</string>
+    <string name="usage_app_details_fallback">Application details</string>
+    <string name="usage_today">Today</string>
+    <string name="usage_7_day_total">7-day total</string>
+    <string name="usage_active_days_recorded">Active days recorded</string>
+    <string name="usage_active_days_value">%1$dd</string>
+    <string name="usage_recent_trend">Recent usage trend</string>
+    <string name="usage_no_historical_app">No historical app usage</string>
+    <string name="usage_more_daily_needed">More daily records are needed before trends can be displayed.</string>
+    <string name="usage_daily_log">Daily log</string>
+
+    <!-- Insights -->
+    <plurals name="insights_usage_days_count">
+        <item quantity="one">%1$d usage day</item>
+        <item quantity="other">%1$d usage days</item>
+    </plurals>
+    <plurals name="insights_sleep_records_count">
+        <item quantity="one">%1$d sleep record</item>
+        <item quantity="other">%1$d sleep records</item>
+    </plurals>
+    <string name="insights_summary" tools:ignore="PluralsCandidate">%1$d of %2$d active, based on %3$s and %4$s.</string>
+    <string name="insights_current_observations">Current observations</string>
+    <string name="insights_empty_title">Not enough history yet</string>
+    <string name="insights_awaiting_baseline">Awaiting baseline history</string>
+    <string name="insights_needs_more_days">Needs more days</string>
+
+    <!-- Diagnostics -->
+    <string name="diagnostics_title">Diagnostics</string>
+    <plurals name="diagnostics_events_indexed">
+        <item quantity="one">%1$d raw event indexed locally</item>
+        <item quantity="other">%1$d raw events indexed locally</item>
+    </plurals>
+    <string name="diagnostics_usage_required">Usage Access permission required</string>
+    <string name="diagnostics_reconciliation_desc">Reconciliation ingests recent Android UsageEvents and updates local sleep and usage summaries.</string>
+    <string name="diagnostics_reconciling">Reconciling local history…</string>
+    <string name="diagnostics_run_now">Run reconciliation now</string>
+    <string name="diagnostics_usage_access_status">Usage Access status</string>
+    <string name="diagnostics_granted">Granted</string>
+    <string name="diagnostics_not_granted">Not granted</string>
+    <string name="diagnostics_notification_permission">Notification permission</string>
+    <string name="diagnostics_granted_android13">Granted (Android 13+)</string>
+    <string name="diagnostics_allowed">Allowed</string>
+    <string name="diagnostics_last_processing">Last successful processing</string>
+    <string name="diagnostics_never_processed">Never processed yet</string>
+    <string name="diagnostics_last_retrieval">Last event retrieval</string>
+    <string name="diagnostics_no_retrieval">No retrieval run yet</string>
+    <string name="diagnostics_background_work">Background work</string>
+    <string name="diagnostics_background_disabled" formatted="false">Disabled (0% background mode)</string>
+    <plurals name="diagnostics_availability_summary">
+        <item quantity="one">%1$d event (earliest %2$s)</item>
+        <item quantity="other">%1$d events (earliest %2$s)</item>
+    </plurals>
+    <string name="diagnostics_no_historical_events">No historical events ingested yet</string>
+    <string name="diagnostics_historical_availability">Historical data availability</string>
+    <string name="diagnostics_data_completeness">Data completeness</string>
+    <string name="diagnostics_incomplete_missing_access">Incomplete (Usage Access missing)</string>
+    <string name="diagnostics_no_analysed_days">No analysed days yet</string>
+    <plurals name="diagnostics_usage_days_count">
+        <item quantity="one">%1$d usage day</item>
+        <item quantity="other">%1$d usage days</item>
+    </plurals>
+    <plurals name="diagnostics_sleep_sessions_count">
+        <item quantity="one">%1$d sleep session</item>
+        <item quantity="other">%1$d sleep sessions</item>
+    </plurals>
+    <string name="diagnostics_completeness_counts">%1$s, %2$s</string>
+    <string name="diagnostics_last_error">Last processing error</string>
+    <string name="diagnostics_none_recorded">None recorded</string>
+    <string name="diagnostics_battery_snapshot">Battery snapshot</string>
+    <string name="diagnostics_unavailable">Unavailable</string>
+    <string name="diagnostics_oneplus_tips_title">OnePlus Nord 4 / OxygenOS power tips</string>
+    <string name="diagnostics_oneplus_tips_body" formatted="false">By default Daylight never wakes in background (0% idle power) and parses Android UsageEvents whenever you open it. Bedtime battery is captured automatically when Daylight was opened before sleeping, or enable Periodic background sync in Settings -> Preferences for unattended 45m checkpoints.</string>
+    <string name="diagnostics_recent_runs">Recent reconciliation runs</string>
+    <plurals name="diagnostics_run_entry">
+        <item quantity="one">%1$s, %2$d event, %3$dms</item>
+        <item quantity="other">%1$s, %2$d events, %3$dms</item>
+    </plurals>
+
+    <!-- Privacy -->
+    <string name="privacy_clear_all_dialog_title">Clear all local data?</string>
+    <string name="privacy_clear_all_dialog_message">This permanently removes all sleep estimates, screen usage records, raw events, and personal notes from this device.</string>
+    <string name="privacy_clear_all_confirm">Clear all</string>
+    <string name="privacy_title">Privacy &amp; data</string>
+    <string name="privacy_records_title">Locally stored records</string>
+    <plurals name="privacy_records_subtitle">
+        <item quantity="one">Raw event retention: %1$d day. Automatic cloud backup disabled.</item>
+        <item quantity="other">Raw event retention: %1$d days. Automatic cloud backup disabled.</item>
+    </plurals>
+    <string name="privacy_sleep_sessions">Sleep sessions</string>
+    <string name="privacy_usage_days">Usage days</string>
+    <string name="privacy_screen_events">Screen events</string>
+    <string name="privacy_personal_notes">Personal notes</string>
+    <string name="privacy_export_title">Export local data</string>
+    <string name="privacy_export_subtitle">Save records directly to device storage using Android\'s document picker.</string>
+    <string name="privacy_export_csv">Export CSV</string>
+    <string name="privacy_export_pdf">Export PDF</string>
+    <string name="privacy_export_backup">Export Backup</string>
+    <string name="privacy_restore_backup">Restore Backup</string>
+    <string name="privacy_manage_title">Manage local data</string>
+    <string name="privacy_delete_sleep">Delete sleep history</string>
+    <string name="privacy_delete_usage">Delete usage records</string>
+    <string name="privacy_clear_all_button">Clear all application data</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_goals_title">Goals</string>
+    <string name="settings_goals_subtitle">Daily screen-time and sleep schedule goals</string>
+    <string name="settings_preferences_title">Preferences</string>
+    <string name="settings_preferences_subtitle">%1$s, %2$dd retention</string>
+    <string name="settings_notifications_title">Notifications</string>
+    <string name="settings_notifications_enabled">Local reminders enabled</string>
+    <string name="settings_notifications_disabled">Local reminders disabled</string>
+    <string name="settings_notes_title">Local notes</string>
+    <plurals name="settings_notes_subtitle">
+        <item quantity="one">%1$d saved locally</item>
+        <item quantity="other">%1$d saved locally</item>
+    </plurals>
+    <string name="settings_privacy_title">Privacy &amp; data management</string>
+    <string name="settings_privacy_subtitle">Permissions, local export, and deletion</string>
+    <string name="settings_diagnostics_subtitle">Permission, battery, and reconciliation status</string>
+    <string name="settings_updates_title">Updates &amp; releases</string>
+    <string name="settings_updates_subtitle">v%1$s (app stays offline, opens browser / Obtainium)</string>
+    <string name="settings_review_onboarding">Review onboarding &amp; permissions</string>
+    <string name="settings_screen_goal_title">Daily screen-time goal (optional)</string>
+    <string name="settings_sleep_goal_title">Preferred sleep duration goal (optional)</string>
+    <string name="settings_sleep_window_title">Preferred sleep window (optional)</string>
+    <string name="settings_sleep_window_unset">Not configured (automatic detection works without a preset window)</string>
+    <string name="settings_chip_unset">Unset</string>
+    <string name="settings_chip_window_11_7">11 PM – 7 AM</string>
+    <string name="settings_chip_window_12_8">12 AM – 8 AM</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme_cloud_mist">Soft sky mist &amp; frosted pearl cards (Default)</string>
+    <string name="settings_theme_midnight_slate">Deep slate surface (#0B1018)</string>
+    <string name="settings_theme_amoled_black">True black (#000000) for AMOLED displays</string>
+    <string name="settings_retention_title">Raw event retention</string>
+    <string name="settings_retention_desc">Controls how long raw screen events remain in local SQLite. Daily and sleep summaries stay until deleted.</string>
+    <string name="settings_days_chip">%1$dd</string>
+    <string name="settings_bg_sync_title">Periodic background sync</string>
+    <string name="settings_bg_sync_desc">Off by default for zero background battery use. History still refreshes when you open Daylight.</string>
+    <string name="settings_bg_sync_enabled_info">Enabled: OS-scheduled 45-minute reconciliation runs when Android permits.</string>
+    <string name="settings_bg_sync_disabled_info" formatted="false">Strict zero-background mode: bedtime battery % is only logged if Daylight was opened within 60m before sleeping.</string>
+    <string name="settings_local_reminders">Local reminders</string>
+    <string name="settings_local_reminders_desc">Generated on-device via Android NotificationManager.</string>
+    <string name="settings_notification_missing">Notification permission is not granted on this device.</string>
+    <string name="settings_reminders_bg_note">Periodic background sync is Off, so reminders only check when Daylight opens unless enabled in Preferences.</string>
+    <string name="settings_alert_screen_goal">Screen-time goal reached</string>
+    <string name="settings_alert_sleep_reminder">Sleep schedule reminder</string>
+    <string name="settings_alert_weekly_summary">Weekly personal summary</string>
+    <string name="settings_new_note">New local note</string>
+    <string name="settings_edit_note">Edit local note</string>
+    <string name="settings_no_notes_title">No local notes saved</string>
+    <string name="settings_no_notes_message">Notes added from Home, Sleep details, or here stay inside your private database.</string>
+    <string name="settings_note_meta">%1$s, %2$s</string>
+    <string name="settings_edit_note_cd">Edit note</string>
+    <string name="settings_delete_note_cd">Delete note</string>
 </resources>

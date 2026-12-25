@@ -130,4 +130,49 @@ class UsageSyncEngineTest {
         assertEquals("SKIPPED_NO_PERMISSION", latestLog?.status)
         assertNull(latestLog?.errorMessage)
     }
+
+    @Test
+    fun syncRecentUsage_sanitizesUnexpectedExceptionDetailsInOutcomeAndDiagnosticLog() = runTest {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val prefs = DataStoreUserPreferencesRepository(
+            PreferenceDataStoreFactory.create {
+                context.filesDir.resolve("sync_err_${System.nanoTime()}.preferences_pb")
+            },
+        )
+        val diagRepo = RoomDiagnosticRepository(database.diagnosticLogDao())
+        val failingSource = object : UsageEventsDataSource {
+            override fun queryEvents(beginTimeMillis: Long, endTimeMillis: Long): UsageEventsQueryResult {
+                return UsageEventsQueryResult.Success(
+                    events = listOf(RawUsageEvent(nowMillis - 60_000L, UsageEventTypes.SCREEN_INTERACTIVE, "android")),
+                    queriedFromMillis = beginTimeMillis,
+                    queriedToMillis = endTimeMillis,
+                )
+            }
+
+            override fun resolveDefaultLauncherPackage(): String? =
+                throw IllegalStateException("internal sensitive path /data/user/0/com.daylight.app/db")
+        }
+
+        val syncEngine = UsageSyncEngine(
+            database = database,
+            screenEventDao = database.screenEventDao(),
+            dailyUsageDao = database.dailyUsageDao(),
+            hourlyUsageDao = database.hourlyUsageDao(),
+            appUsageDao = database.appUsageDao(),
+            usageEventsDataSource = failingSource,
+            preferencesRepository = prefs,
+            diagnosticRepository = diagRepo,
+            timeProvider = timeProvider,
+        )
+
+        val outcome = syncEngine.syncRecentUsage(force = true)
+        assertTrue(outcome is UsageSyncOutcome.Failed)
+        val failed = outcome as UsageSyncOutcome.Failed
+        assertEquals("System usage stream unavailable", failed.reason)
+        assertTrue(!failed.reason.contains("/data/user/0"))
+
+        val latestLog = diagRepo.observeLatestLog().first()
+        assertEquals("FAILED", latestLog?.status)
+        assertEquals("System usage stream unavailable", latestLog?.errorMessage)
+    }
 }

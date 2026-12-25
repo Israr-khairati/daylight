@@ -16,6 +16,8 @@ import com.daylight.app.domain.insights.InsightsEngine
 import com.daylight.app.domain.sleep.DataCompleteness
 import com.daylight.app.domain.sleep.SleepSessionType
 import com.daylight.app.system.usage.AndroidPackageMetadataResolver
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,6 +56,122 @@ class InsightsAndExportTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    @Test
+    fun localBackupManager_roundTripPreservesDataIsIdempotentAndRespectsTombstones() = runTest {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val sleepRepo = com.daylight.app.data.repository.RoomSleepRepository(database.sleepSessionDao(), timeProvider)
+        val manager = com.daylight.app.domain.export.LocalBackupManager(
+            context = context,
+            database = database,
+            sleepSessionDao = database.sleepSessionDao(),
+            sleepRepository = sleepRepo,
+            dailyUsageDao = database.dailyUsageDao(),
+            hourlyUsageDao = database.hourlyUsageDao(),
+            appUsageDao = database.appUsageDao(),
+            personalNoteDao = database.personalNoteDao(),
+            timeProvider = timeProvider,
+        )
+
+        val nightStart = ZonedDateTime.of(2026, 12, 22, 23, 30, 0, 0, zone).toInstant().toEpochMilli()
+        val nightEnd = ZonedDateTime.of(2026, 12, 23, 7, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val activeSessionId = database.sleepSessionDao().upsert(
+            SleepSessionEntity(
+                startTime = nightStart,
+                endTime = nightEnd,
+                wakeDate = "2026-12-23",
+                durationMinutes = 450,
+                confidenceScore = 84,
+                confidenceBreakdown = "Duration +35",
+                interruptionMinutes = 0,
+                interruptionCount = 0,
+                sessionType = SleepSessionType.PRIMARY_SLEEP.storageValue,
+                dataCompleteness = DataCompleteness.COMPLETE.storageValue,
+                detectionMethod = "SCREEN_INACTIVITY",
+                batteryLevelStart = 88,
+                batteryLevelEnd = 82,
+                zoneId = zone.id,
+                createdAt = nightEnd,
+            ),
+        )
+        database.dailyUsageDao().upsert(
+            DailyUsageEntity("2026-12-23", 180, nightEnd + 60_000L, nightEnd + 3_600_000L, 12, 120, "COMPLETE", nightEnd),
+        )
+        database.hourlyUsageDao().upsertAll(listOf(HourlyUsageEntity("2026-12-23", 9, 32, 4)))
+        database.appUsageDao().upsertAll(listOf(AppUsageEntity(date = "2026-12-23", packageName = "com.whatsapp", foregroundMinutes = 45)))
+        database.personalNoteDao().insert(
+            PersonalNoteEntity(
+                date = "2026-12-23",
+                sleepSessionId = activeSessionId,
+                title = "Routine",
+                content = "Consistent bedtime",
+                createdAt = nightEnd,
+                updatedAt = nightEnd,
+            ),
+        )
+
+        val backupJson = manager.buildBackupJson()
+
+        val targetDb = Room.inMemoryDatabaseBuilder(context, DaylightDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val targetSleepRepo = com.daylight.app.data.repository.RoomSleepRepository(targetDb.sleepSessionDao(), timeProvider)
+            val targetManager = com.daylight.app.domain.export.LocalBackupManager(
+                context = context,
+                database = targetDb,
+                sleepSessionDao = targetDb.sleepSessionDao(),
+                sleepRepository = targetSleepRepo,
+                dailyUsageDao = targetDb.dailyUsageDao(),
+                hourlyUsageDao = targetDb.hourlyUsageDao(),
+                appUsageDao = targetDb.appUsageDao(),
+                personalNoteDao = targetDb.personalNoteDao(),
+                timeProvider = timeProvider,
+            )
+
+            val firstRestore = targetManager.restoreFromJson(backupJson).getOrThrow()
+            assertEquals(1, firstRestore.sleepSessionsRestored)
+            assertEquals(1, firstRestore.dailyUsageRestored)
+            assertEquals(1, firstRestore.hourlyUsageRestored)
+            assertEquals(1, firstRestore.appUsageRestored)
+            assertEquals(1, firstRestore.notesRestored)
+            assertEquals(0, firstRestore.skippedDuplicatesOrDeleted)
+
+            val repeatRestore = targetManager.restoreFromJson(backupJson).getOrThrow()
+            assertEquals(0, repeatRestore.totalRestored)
+            assertEquals(5, repeatRestore.skippedDuplicatesOrDeleted)
+
+            val restoredSession = targetDb.sleepSessionDao().observeAllActive().first().single()
+            targetSleepRepo.softDeleteSession(restoredSession.id)
+            val tombstoneRestore = targetManager.restoreFromJson(backupJson).getOrThrow()
+            assertEquals(0, tombstoneRestore.sleepSessionsRestored)
+            assertTrue(targetDb.sleepSessionDao().observeAllActive().first().isEmpty())
+        } finally {
+            targetDb.close()
+        }
+    }
+
+    @Test
+    fun localBackupManager_rejectsMalformedWrongVersionAndOversizedPayloads() = runTest {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val sleepRepo = com.daylight.app.data.repository.RoomSleepRepository(database.sleepSessionDao(), timeProvider)
+        val manager = com.daylight.app.domain.export.LocalBackupManager(
+            context = context,
+            database = database,
+            sleepSessionDao = database.sleepSessionDao(),
+            sleepRepository = sleepRepo,
+            dailyUsageDao = database.dailyUsageDao(),
+            hourlyUsageDao = database.hourlyUsageDao(),
+            appUsageDao = database.appUsageDao(),
+            personalNoteDao = database.personalNoteDao(),
+            timeProvider = timeProvider,
+        )
+
+        assertTrue(manager.restoreFromJson("{broken-json").isFailure)
+        assertTrue(manager.restoreFromJson("""{"formatVersion":99,"sleepSessions":[]}""").isFailure)
+        val oversized = "a".repeat(com.daylight.app.domain.export.LocalBackupManager.MAX_BACKUP_BYTES + 16)
+        assertTrue(manager.restoreFromJson(oversized).isFailure)
     }
 
     @Test
