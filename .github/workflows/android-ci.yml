@@ -3,13 +3,22 @@ name: Daylight Offline Android CI
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      publish_release_tag:
+        description: "Optional tag name to publish a signed GitHub Release (e.g. v1.0.6)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
 
 jobs:
   verify:
-    name: Build, Test, Lint & Offline Audit
+    name: Build, Test, Lint & Release Audit
     runs-on: ubuntu-latest
 
     steps:
@@ -55,18 +64,26 @@ jobs:
           DAYLIGHT_KEY_PASSWORD: ${{ secrets.DAYLIGHT_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Verify zero network or broad package permissions in release APK
+      - name: Audit permissions, signature, and stage release binary
         run: |
-          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)"
-          RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
-          if [ ! -f "$RELEASE_APK" ]; then
-            RELEASE_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
-          fi
-          if [ ! -f "$RELEASE_APK" ]; then
+          BUILD_TOOLS_DIR="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          AAPT2="$BUILD_TOOLS_DIR/aapt2"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+
+          SIGNED_APK="app/build/outputs/apk/release/app-release.apk"
+          UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [ -f "$SIGNED_APK" ]; then
+            RELEASE_APK="$SIGNED_APK"
+            echo "IS_SIGNED_RELEASE=true" >> "$GITHUB_ENV"
+          elif [ -f "$UNSIGNED_APK" ]; then
+            RELEASE_APK="$UNSIGNED_APK"
+            echo "IS_SIGNED_RELEASE=false" >> "$GITHUB_ENV"
+          else
             echo "ERROR: No release APK found under app/build/outputs/apk/release/"
             ls -la app/build/outputs/apk/release/ || true
             exit 1
           fi
+
           echo "Auditing APK: $RELEASE_APK"
           PERMS="$("$AAPT2" dump permissions "$RELEASE_APK")"
           echo "$PERMS"
@@ -80,3 +97,53 @@ jobs:
               exit 1
             fi
           done
+
+          if [ -f "$SIGNED_APK" ]; then
+            "$APKSIGNER" verify --print-certs "$SIGNED_APK"
+          fi
+
+          VERSION_NAME="$(grep -E 'versionName[[:space:]]*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')"
+          mkdir -p release-artifacts
+          OUT_APK="release-artifacts/Daylight-v${VERSION_NAME}-release.apk"
+          cp "$RELEASE_APK" "$OUT_APK"
+          (cd release-artifacts && sha256sum "Daylight-v${VERSION_NAME}-release.apk" > SHA256SUMS.txt)
+          cat release-artifacts/SHA256SUMS.txt
+          echo "RELEASE_VERSION=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_APK_FILE=$OUT_APK" >> "$GITHUB_ENV"
+
+      - name: Upload workflow APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daylight-release-apk
+          path: |
+            release-artifacts/*.apk
+            release-artifacts/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish signed GitHub Release on version tag or manual release trigger
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release_tag != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANUAL_TAG: ${{ inputs.publish_release_tag }}
+        run: |
+          if [ "${{ env.IS_SIGNED_RELEASE }}" != "true" ]; then
+            echo "ERROR: Refusing to publish unsigned APK to GitHub Releases. Configure DAYLIGHT_KEYSTORE_* secrets."
+            exit 1
+          fi
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "$MANUAL_TAG" ]; then
+            TAG="$MANUAL_TAG"
+          fi
+          {
+            printf 'Offline-first Android APK verified with zero forbidden permissions (`INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `QUERY_ALL_PACKAGES` absent).\n\n'
+            printf 'Supports external OTA updates via [Obtainium](https://obtainium.imranr.dev/) pointing at `https://github.com/%s`.\n\n' "${{ github.repository }}"
+            printf '```\n%s\n```\n' "$(cat release-artifacts/SHA256SUMS.txt)"
+          } > release-artifacts/NOTES.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${{ env.RELEASE_APK_FILE }}" release-artifacts/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" "${{ env.RELEASE_APK_FILE }}" release-artifacts/SHA256SUMS.txt \
+              --title "Daylight $TAG" \
+              --notes-file release-artifacts/NOTES.md \
+              --generate-notes
+          fi
