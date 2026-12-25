@@ -1,4 +1,4 @@
-# Daylight — Battery Design & Testing Report (v1.0.5)
+# Daylight — Battery Design & Testing Report (v1.0.6)
 
 ## VM Architectural Verification (Completed)
 1. **Strict Zero-Background Default:** Periodic WorkManager sync (`DaylightSyncWorker`, 45-minute interval) is **disabled (`false`) by default** so Daylight consumes `0%` background CPU/battery when closed; users can optionally opt in under `Settings -> Preferences`. Never uses `startForeground` services, alarms, sensors, or manifest battery receivers.

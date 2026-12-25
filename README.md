@@ -2,10 +2,22 @@
 
 **Daylight** is an offline-first, privacy-focused native Android personal intelligence dashboard built with **Kotlin** and **Jetpack Compose**. Inspired by minimal system wellbeing dashboards such as Vivo Jovi Home and OxygenOS, Daylight tracks screen time, application usage, phone-free intervals, and estimated sleep windows **100% locally on your device**—with no user accounts, no cloud sync, no analytics SDKs, and no internet permission.
 
-- **Current Version:** `v1.0.5` (`versionCode 8`)
+- **Current Version:** `v1.0.6` (`versionCode 9`)
+- **Latest APK Download:** [GitHub Releases](https://github.com/Israr-khairati/daylight/releases/latest)
 - **Platform:** Android 9.0+ (`minSdk 28`, `targetSdk 35`)
 - **Primary Target Hardware:** OnePlus Nord 4 (OxygenOS 14 / 15)
 - **Authoritative Specification:** [PRD.md](PRD.md)
+
+---
+
+## Download, Install & OTA Updates
+
+1. **Direct Download:** Open the [Latest GitHub Release](https://github.com/Israr-khairati/daylight/releases/latest) on Android and tap `Daylight-v1.0.6-release.apk`.
+2. **Automatic OTA Updates (while Daylight remains 100% offline):**
+   - Daylight never includes `INTERNET` or self-installer permissions, so it does not phone home on its own.
+   - Install **[Obtainium](https://obtainium.imranr.dev/)** and add `https://github.com/Israr-khairati/daylight` to receive automatic release notifications and seamless one-tap upgrades (all CI releases and local builds share the same signing certificate).
+   - Or open **Settings → Updates & releases** inside Daylight to jump directly to the latest GitHub Release in your browser.
+3. **Android 13–15 Sideload Note:** Allow *Install unknown apps* for your browser/Obtainium, and before enabling **Usage Access**, open **Settings → Apps → Daylight → ⋮ (top-right) → Allow restricted settings**.
 
 ---
 
@@ -134,7 +146,7 @@ app/src/main/java/com/daylight/app/
 ### Local Commands
 
 ```bash
-# Run all 47 JVM & Robolectric unit, Room, WorkManager, export, midnight, and Compose UI tests
+# Run all 48 JVM & Robolectric unit, Room, WorkManager, export, midnight, and Compose UI tests
 ./gradlew testDebugUnitTest --no-daemon
 
 # Compile Android instrumentation smoke test APK
@@ -155,8 +167,8 @@ app/src/main/java/com/daylight/app/
 ```
 
 ### Release Signing & CI
-- **Signing Config:** [app/build.gradle.kts](app/build.gradle.kts) reads `DAYLIGHT_KEYSTORE_PATH`, `DAYLIGHT_KEYSTORE_PASSWORD`, `DAYLIGHT_KEY_ALIAS`, and `DAYLIGHT_KEY_PASSWORD` environment variables first, with optional fallback to a local gitignored `keystore.properties` for personal sideloading. Keystore credentials and `.apk` binaries are excluded via [.gitignore](.gitignore).
-- **Automated CI:** [.github/workflows/android-ci.yml](.github/workflows/android-ci.yml) runs `testDebugUnitTest`, `assembleDebugAndroidTest`, `lintDebug`, `assembleRelease` (decoding `DAYLIGHT_KEYSTORE_BASE64` when configured or checking `app-release-unsigned.apk` otherwise), and an `aapt2 dump permissions` gate on pushes and pull requests to `main`.
+- **Signing Config:** [app/build.gradle.kts](app/build.gradle.kts) reads `DAYLIGHT_KEYSTORE_PATH`, `DAYLIGHT_KEYSTORE_PASSWORD`, `DAYLIGHT_KEY_ALIAS`, and `DAYLIGHT_KEY_PASSWORD` environment variables first, with optional fallback to a local gitignored `keystore.properties` for personal sideloading. Keystore credentials and `.apk` binaries are excluded via [.gitignore](.gitignore). Repository secrets store the matching signing certificate (`7d696dc5...92e`) so local and CI APKs upgrade seamlessly in place.
+- **Automated CI:** [.github/workflows/android-ci.yml](.github/workflows/android-ci.yml) runs `testDebugUnitTest`, `assembleDebugAndroidTest`, `lintDebug`, `assembleRelease` (`DAYLIGHT_KEYSTORE_BASE64`), `aapt2 dump permissions`, and `apksigner verify`, uploads workflow APK artifacts on `main`, and automatically publishes signed releases + `SHA256SUMS.txt` on `v*` tags.
 
 ---
 
@@ -164,7 +176,7 @@ app/src/main/java/com/daylight/app/
 
 | Check Area | Environment | Result |
 | --- | --- | --- |
-| Unit, Room, WorkManager, Export, Midnight & Compose UI Tests | Build VM (JVM + Robolectric, `360dp` / `2.0x` font scale) | **47 / 47 Passed** (`0` failed, `0` skipped) |
+| Unit, Room, WorkManager, Export, Midnight & Compose UI Tests | Build VM (JVM + Robolectric, `360dp` / `2.0x` font scale) | **48 / 48 Passed** (`0` failed, `0` skipped) |
 | Android Lint | Build VM | **0 errors**, **0 code/resource warnings** |
 | Offline Permission Audit (`aapt2`) | Build VM | **Pass** (Zero `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `QUERY_ALL_PACKAGES`) |
 | Signed Release Build (`R8` + APK Signer v2) | Build VM | **Pass** (`3.1 MB` minified APK verified) |

@@ -1,13 +1,13 @@
-# Daylight — Offline Security Audit (v1.0.5)
+# Daylight — Offline Security Audit (v1.0.6)
 
 ## Audit Scope
-Static manifest, dependency classpath, code-level network capability, storage recovery, backup exposure, and data export audit on `Daylight-v1.0.5-release.apk` (`versionCode 8`, `versionName 1.0.5`).
+Static manifest, dependency classpath, code-level network capability, storage recovery, backup exposure, and data export audit on `Daylight-v1.0.6-release.apk` (`versionCode 9`, `versionName 1.0.6`).
 
 ## Findings
 
 | Check | Status | Verification Evidence |
 | --- | --- | --- |
-| **`android.permission.INTERNET`** | **PASS (Absent)** | Confirmed absent via `aapt2 dump permissions` on `app-debug.apk` and `Daylight-v1.0.5-release.apk`, merged manifest inspection, `OfflineManifestAndWorkManagerTest`, and `DaylightDeviceInstrumentationTest`. |
+| **`android.permission.INTERNET`** | **PASS (Absent)** | Confirmed absent via `aapt2 dump permissions` on `app-debug.apk` and `Daylight-v1.0.6-release.apk`, merged manifest inspection, `OfflineManifestAndWorkManagerTest`, and `DaylightDeviceInstrumentationTest`. |
 | **`android.permission.ACCESS_NETWORK_STATE`** | **PASS (Stripped)** | Transitive permission from `androidx.work:work-runtime-ktx` stripped via `tools:node="remove"` in `AndroidManifest.xml`; confirmed absent via `aapt2` and Robolectric test. |
 | **`android.permission.ACCESS_WIFI_STATE`** | **PASS (Absent)** | Confirmed absent in merged manifest and both APKs. |
 | **`QUERY_ALL_PACKAGES`** | **PASS (Absent)** | Replaced with launcher-scoped `<queries>` (`ACTION_MAIN` + `CATEGORY_LAUNCHER`). |

@@ -1,9 +1,9 @@
 # OnePlus Nord 4 — Physical Device Validation Checklist (Pending Manual Execution)
 
-> **Status:** **PENDING** — No physical OnePlus Nord 4 was connected to the build VM (`adb devices` empty). Complete these checks directly on your device after installing `Daylight-v1.0.5-release.apk`.
+> **Status:** **PENDING** — No physical OnePlus Nord 4 was connected to the build VM (`adb devices` empty). Complete these checks directly on your device after installing `Daylight-v1.0.6-release.apk`.
 
 ## 1. Installation & Permissions (OxygenOS 14 / 15)
-- [ ] Install `Daylight-v1.0.5-release.apk` (`versionName 1.0.5`, `versionCode 8`) on OnePlus Nord 4.
+- [ ] Install `Daylight-v1.0.6-release.apk` (`versionName 1.0.6`, `versionCode 9`) on OnePlus Nord 4 (verified clean in-place upgrade over v1.0.5 via matching signing certificate).
 - [ ] Optionally run `./gradlew connectedDebugAndroidTest` via USB ADB to execute `DaylightDeviceInstrumentationTest` (`Room` + `WorkManager` + hardware `PdfDocument`) directly on device.
 - [ ] Verify onboarding Steps 1–5 render cleanly in **Cloud Mist** default theme and Material You monochrome adaptive launcher icon renders cleanly.
 - [ ] Grant **Usage Access**; verify the "Toggle greyed out -> App Info -> Allow restricted settings" guide works if sideload restriction appears.

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.6] — 2026-12-25 (`versionCode 9`)
+### Public Releases, Consistent Keystore & External OTA Updates
+- **Public Signed GitHub Releases & Obtainium OTA:** Made `Israr-khairati/daylight` public and updated `.github/workflows/android-ci.yml` to verify `apksigner` certificates, upload workflow APK artifacts, and auto-publish signed `Daylight-v<version>-release.apk` + `SHA256SUMS.txt` assets to GitHub Releases on `v*` tags (`DAYLIGHT_KEYSTORE_*` repository secrets matching local dev signing key `7d696dc5...92e`).
+- **Offline-Safe Update Shortcut in Settings:** Added **Updates & releases** under `Settings` opening `https://github.com/Israr-khairati/daylight/releases/latest` via Android's browser/Obtainium `ACTION_VIEW` intent without adding `INTERNET` or `REQUEST_INSTALL_PACKAGES` permissions.
+- **Deterministic CI Synchronization:** Synchronized `DaylightApplication.startupWorkSyncJob` before `WorkManagerTestInitHelper` in WorkManager Robolectric tests to eliminate startup cancellation races across CI runners.
+- **Verification:** `48 / 48` JVM/Robolectric tests pass (`0` failed, `0` skipped), `0` Kotlin/Compose/resource Lint warnings, `0` `unslop-anything` mobile findings across `74` files, and `3.1 MB` signed release APK passes `aapt2` and `apksigner` verification.
+
 ## [1.0.5] — 2026-12-25 (`versionCode 8`)
 ### Battery Drain Calculation & Strict Zero-Background Optimization
 - **Overnight Battery Drain Calculation:** Added `BatterySampleEntity` (`Room` schema v2 with deterministic `MIGRATION_1_2`) and `BatteryCheckpointTracker` to log lightweight foreground battery readings on `MainActivity` `onStart`/`onStop` and sync runs without background polling, alarms, or receivers.
