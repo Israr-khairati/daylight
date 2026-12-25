@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.5] — 2026-12-25 (`versionCode 8`)
+### Battery Drain Calculation & Strict Zero-Background Optimization
+- **Overnight Battery Drain Calculation:** Added `BatterySampleEntity` (`Room` schema v2 with deterministic `MIGRATION_1_2`) and `BatteryCheckpointTracker` to log lightweight foreground battery readings on `MainActivity` `onStart`/`onStop` and sync runs without background polling, alarms, or receivers.
+- **Sleep Summary & Export:** `SleepSyncEngine` matches bedtime (`<= 60m` before sleep) and wake (`+-45m`) battery checkpoints cleanly; `Sleep window details`, `Sleep`, `Home`, and CSV/PDF exports report total overnight drain and hourly rate (e.g. `53% → 41% (12% used)`), or clearly note when starting % is missing without fabricating history.
+- **Strict Zero-Background Default:** Added `backgroundSyncEnabled` (default `false`), cancelling `WorkManager` periodic runs automatically unless manually enabled in `Settings -> Preferences`; updated `Diagnostics` and `AndroidBatteryStatusProvider` (`BATTERY_PROPERTY_CAPACITY` / `BATTERY_PROPERTY_STATUS` direct reads before sticky fallback) to eliminate unnecessary background wakeups and IPC calls.
+- **Verification:** `47 / 47` JVM/Robolectric tests pass (`0` failed, `0` skipped — including Room `MIGRATION_1_2`, overnight battery delta matching, zero-background `WorkManager` cancellation, and Compose UI coverage), `0` Kotlin/Lint code warnings, `0` `unslop-anything` mobile findings across `74` files, and `3.1 MB` signed APK verified via `aapt2` & `apksigner`.
+
 ## [1.0.4] — 2026-12-24 (`versionCode 7`)
 ### Redesigned UI & Themes
 - **Cloud Mist Default Light Theme (`ThemeMode.CLOUD_MIST`):** Added airy sky-mist gradient atmospheric canvas (`DaylightScreenBackground`), frosted pearl focal hero cards (`DaylightHeroCard`), pure crisp white grouped sheets (`#FFFFFF`), high-contrast jet-black (`#111318`) capsule CTAs and value callout badges (`DaylightCalloutBadge`), and emerald positive trend deltas (`#19935B`).
