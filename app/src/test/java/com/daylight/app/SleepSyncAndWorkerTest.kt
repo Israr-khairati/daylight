@@ -101,14 +101,22 @@ class SleepSyncAndWorkerTest {
             diagnosticRepository = diagRepo,
             timeProvider = timeProvider,
         )
+        var currentBatteryLevel = 82
+        val batteryProvider = object : com.daylight.app.system.battery.BatteryStatusProvider {
+            override fun currentSnapshot() = BatterySnapshot(currentBatteryLevel, false)
+        }
+        val batteryTracker = com.daylight.app.system.battery.BatteryCheckpointTracker(
+            batterySampleDao = database.batterySampleDao(),
+            batteryStatusProvider = batteryProvider,
+            timeProvider = timeProvider,
+        )
         val sleepSync = SleepSyncEngine(
             database = database,
             screenEventDao = database.screenEventDao(),
             sleepSessionDao = database.sleepSessionDao(),
+            batterySampleDao = database.batterySampleDao(),
             sleepRepository = sleepRepo,
-            batteryStatusProvider = object : BatteryStatusProvider {
-                override fun currentSnapshot() = BatterySnapshot(82, false)
-            },
+            batteryStatusProvider = batteryProvider,
             timeProvider = timeProvider,
         )
         val notificationEvaluator = NotificationEvaluator(
@@ -128,6 +136,8 @@ class SleepSyncAndWorkerTest {
             usageSyncEngine = usageSync,
             sleepSyncEngine = sleepSync,
             screenEventDao = database.screenEventDao(),
+            batterySampleDao = database.batterySampleDao(),
+            batteryCheckpointTracker = batteryTracker,
             preferencesRepository = prefs,
             notificationEvaluator = notificationEvaluator,
             timeProvider = timeProvider,
@@ -184,9 +194,69 @@ class SleepSyncAndWorkerTest {
     }
 
     @Test
-    fun workScheduler_enqueuesAndExecutesPeriodicWorkerWithoutAccessNetworkState() = runTest {
+    fun sleepSyncEngine_matchesStartAndEndBatterySamplesWithoutBackgroundWork() = runTest {
         val context: Context = ApplicationProvider.getApplicationContext()
-        val (coordinator, _, _) = createCoordinator(context) {
+        val sleepStart = ZonedDateTime.of(2026, 12, 23, 2, 19, 0, 0, zone).toInstant().toEpochMilli()
+        val wakeEnd = ZonedDateTime.of(2026, 12, 23, 8, 36, 0, 0, zone).toInstant().toEpochMilli()
+
+        // Bedtime foreground checkpoint 12m before sleeping (53%) and morning wake checkpoint (41%)
+        database.batterySampleDao().insertIgnore(
+            com.daylight.app.data.entities.BatterySampleEntity(
+                timestamp = sleepStart - 12L * 60_000L,
+                levelPercent = 53,
+                isCharging = false,
+                source = "ForegroundStop",
+            ),
+        )
+        database.batterySampleDao().insertIgnore(
+            com.daylight.app.data.entities.BatterySampleEntity(
+                timestamp = wakeEnd + 5L * 60_000L,
+                levelPercent = 41,
+                isCharging = false,
+                source = "ForegroundStart",
+            ),
+        )
+        // Stale sample 3 hours before sleep must NOT be falsely used for another test window
+        database.batterySampleDao().insertIgnore(
+            com.daylight.app.data.entities.BatterySampleEntity(
+                timestamp = sleepStart - 180L * 60_000L,
+                levelPercent = 90,
+                isCharging = false,
+                source = "StaleOpen",
+            ),
+        )
+
+        val (coordinator, _, sleepRepo) = createCoordinator(context) {
+            UsageEventsQueryResult.Success(
+                events = listOf(
+                    RawUsageEvent(sleepStart, UsageEventTypes.SCREEN_NON_INTERACTIVE, "android"),
+                    RawUsageEvent(wakeEnd, UsageEventTypes.SCREEN_INTERACTIVE, "android"),
+                ),
+                queriedFromMillis = sleepStart,
+                queriedToMillis = nowMillis,
+            )
+        }
+
+        val outcome = coordinator.runFullReconciliation(force = true, workerName = "ForegroundSync")
+        assertTrue(outcome is UsageSyncOutcome.Success)
+
+        val session = sleepRepo.observeAllActive().first().single()
+        assertEquals(53, session.batteryLevelStart)
+        assertEquals(41, session.batteryLevelEnd)
+
+        val summary = com.daylight.app.core.utilities.DaylightFormatters.formatSleepBatterySummary(
+            session.batteryLevelStart,
+            session.batteryLevelEnd,
+            session.durationMinutes,
+        )
+        assertEquals("53% → 41% (12% used)", summary?.primaryText)
+        assertEquals("12% battery used", summary?.compactBadgeText)
+    }
+
+    @Test
+    fun workScheduler_cancelsBackgroundWorkWhenZeroBackgroundModeActive() = runTest {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val (coordinator, prefs, _) = createCoordinator(context) {
             UsageEventsQueryResult.PermissionDenied
         }
 
@@ -196,7 +266,7 @@ class SleepSyncAndWorkerTest {
                 workerClassName: String,
                 workerParameters: WorkerParameters,
             ): ListenableWorker? = if (workerClassName == DaylightSyncWorker::class.java.name) {
-                DaylightSyncWorker(appContext, workerParameters, coordinator)
+                DaylightSyncWorker(appContext, workerParameters, coordinator, prefs)
             } else {
                 null
             }
@@ -209,21 +279,23 @@ class SleepSyncAndWorkerTest {
                 .build(),
         )
         val scheduler = DaylightWorkScheduler(context)
-        val op = scheduler.ensurePeriodicSyncScheduled()
-        op?.result?.get()
+        scheduler.ensurePeriodicSyncScheduled()?.result?.get()
 
-        val infos = WorkManager.getInstance(context)
+        val activeInfos = WorkManager.getInstance(context)
             .getWorkInfosForUniqueWork(BackgroundSyncStatusProvider.UNIQUE_RECONCILIATION_WORK)
             .get()
-        assertEquals(1, infos.size)
-        val state = infos.first().state
+        assertEquals(1, activeInfos.size)
+        val initialState = activeInfos.first().state
         assertTrue(
-            "Expected ENQUEUED or RUNNING but got $state",
-            state == WorkInfo.State.ENQUEUED || state == WorkInfo.State.RUNNING,
+            "Expected ENQUEUED or RUNNING but got $initialState",
+            initialState == WorkInfo.State.ENQUEUED ||
+                initialState == WorkInfo.State.RUNNING,
         )
 
-        val status = BackgroundSyncStatusProvider(context).observeStatus().first()
-        assertTrue(status.isWorkManagerAvailable)
-        assertTrue(status.isPeriodicSyncScheduled)
+        scheduler.cancelPeriodicSync()?.result?.get()
+        val statusAfterDisable = BackgroundSyncStatusProvider(context).observeStatus().first()
+        assertTrue(statusAfterDisable.isWorkManagerAvailable)
+        assertEquals(false, statusAfterDisable.isPeriodicSyncScheduled)
+        assertEquals("Disabled (Foreground only)", statusAfterDisable.stateLabel)
     }
 }

@@ -148,6 +148,9 @@ class ComposeOnboardingAndThemeTest {
             preferencesRepository = fakePrefs,
             permissionChecker = FakePermissionChecker(),
             personalNoteRepository = FakePersonalNoteRepository(),
+            backgroundSyncScheduler = object : com.daylight.app.workers.BackgroundSyncScheduler {
+                override fun syncSchedule(enabled: Boolean) = Unit
+            },
         )
 
         composeRule.setContent {
@@ -405,6 +408,55 @@ class ComposeOnboardingAndThemeTest {
         composeRule.onAllNodesWithText("7h 25m", substring = true)[0].assertIsDisplayed()
     }
 
+    @Test
+    fun zeroBackgroundAndBatteryDelta_renderInPreferencesAndSleepScreen() {
+        val zone = ZoneId.of("UTC")
+        val wake = ZonedDateTime.of(2026, 12, 23, 8, 36, 0, 0, zone).toInstant().toEpochMilli()
+        val start = ZonedDateTime.of(2026, 12, 23, 2, 19, 0, 0, zone).toInstant().toEpochMilli()
+        val sampleSession = SleepSessionEntity(
+            id = 5L,
+            startTime = start,
+            endTime = wake,
+            wakeDate = "2026-12-23",
+            durationMinutes = 377,
+            confidenceScore = 100,
+            confidenceBreakdown = "Duration +35",
+            interruptionMinutes = 0,
+            interruptionCount = 0,
+            sessionType = SleepSessionType.PRIMARY_SLEEP.storageValue,
+            dataCompleteness = "COMPLETE",
+            detectionMethod = "SCREEN_INACTIVITY",
+            batteryLevelStart = 53,
+            batteryLevelEnd = 41,
+            zoneId = zone.id,
+            createdAt = wake,
+        )
+        val fakePrefs = FakeUserPreferencesRepository()
+        val fakeSleepRepo = FakeSleepRepository(listOf(sampleSession))
+        val fixedTimeProvider = object : TimeProvider {
+            override fun nowMillis(): Long = wake + 3_600_000L
+            override fun zoneId(): ZoneId = zone
+            override fun todayDate(): LocalDate = LocalDate.of(2026, 12, 23)
+        }
+        val sleepViewModel = SleepViewModel(fakeSleepRepo, fakePrefs, fixedTimeProvider)
+
+        composeRule.setContent {
+            DaylightTheme {
+                SleepScreen(
+                    onOpenSleepDetails = {},
+                    viewModel = sleepViewModel,
+                )
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("12% battery used", substring = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithText("12% battery used").assertIsDisplayed()
+    }
+
     private class FakePermissionChecker : PermissionChecker {
         override fun currentState() = DaylightPermissionState(
             hasUsageAccess = false,
@@ -462,6 +514,10 @@ class ComposeOnboardingAndThemeTest {
 
         override suspend fun setOnboardingCompleted(completed: Boolean) {
             state.update { it.copy(onboardingCompleted = completed) }
+        }
+
+        override suspend fun setBackgroundSyncEnabled(enabled: Boolean) {
+            state.update { it.copy(backgroundSyncEnabled = enabled) }
         }
 
         override suspend fun setDailyScreenTimeGoalMinutes(minutes: Int?) {

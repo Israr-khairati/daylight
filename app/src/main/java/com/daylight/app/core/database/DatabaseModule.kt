@@ -3,6 +3,7 @@ package com.daylight.app.core.database
 import android.content.Context
 import androidx.room.Room
 import com.daylight.app.data.dao.AppUsageDao
+import com.daylight.app.data.dao.BatterySampleDao
 import com.daylight.app.data.dao.DailyUsageDao
 import com.daylight.app.data.dao.DiagnosticLogDao
 import com.daylight.app.data.dao.HourlyUsageDao
@@ -51,6 +52,10 @@ object DatabaseModule {
     @Provides
     fun provideScreenEventDao(database: DaylightDatabase): ScreenEventDao =
         database.screenEventDao()
+
+    @Provides
+    fun provideBatterySampleDao(database: DaylightDatabase): BatterySampleDao =
+        database.batterySampleDao()
 
     @Provides
     fun providePersonalNoteDao(database: DaylightDatabase): PersonalNoteDao =

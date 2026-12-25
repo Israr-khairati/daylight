@@ -34,6 +34,7 @@ interface UserPreferencesRepository {
 
     suspend fun setThemeMode(themeMode: ThemeMode)
     suspend fun setOnboardingCompleted(completed: Boolean)
+    suspend fun setBackgroundSyncEnabled(enabled: Boolean)
     suspend fun setDailyScreenTimeGoalMinutes(minutes: Int?)
     suspend fun setPreferredSleepGoalMinutes(minutes: Int?)
     suspend fun setPreferredSleepWindow(bedtimeMinutes: Int?, wakeTimeMinutes: Int?)
@@ -70,6 +71,7 @@ class DataStoreUserPreferencesRepository @Inject constructor(
             DaylightPreferences(
                 themeMode = ThemeMode.fromStorage(prefs[Keys.THEME_MODE]),
                 onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+                backgroundSyncEnabled = prefs[Keys.BACKGROUND_SYNC_ENABLED] ?: false,
                 dailyScreenTimeGoalMinutes = prefs[Keys.DAILY_SCREEN_GOAL_MINUTES],
                 preferredSleepGoalMinutes = prefs[Keys.PREFERRED_SLEEP_GOAL_MINUTES],
                 preferredBedtimeMinutes = prefs[Keys.PREFERRED_BEDTIME_MINUTES],
@@ -94,6 +96,10 @@ class DataStoreUserPreferencesRepository @Inject constructor(
 
     override suspend fun setOnboardingCompleted(completed: Boolean) {
         dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    override suspend fun setBackgroundSyncEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.BACKGROUND_SYNC_ENABLED] = enabled }
     }
 
     override suspend fun setDailyScreenTimeGoalMinutes(minutes: Int?) {
@@ -197,6 +203,7 @@ class DataStoreUserPreferencesRepository @Inject constructor(
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val BACKGROUND_SYNC_ENABLED = booleanPreferencesKey("background_sync_enabled")
         val DAILY_SCREEN_GOAL_MINUTES = intPreferencesKey("daily_screen_goal_minutes")
         val PREFERRED_SLEEP_GOAL_MINUTES = intPreferencesKey("preferred_sleep_goal_minutes")
         val PREFERRED_BEDTIME_MINUTES = intPreferencesKey("preferred_bedtime_minutes")

@@ -9,6 +9,7 @@ import com.daylight.app.core.preferences.ThemeMode
 import com.daylight.app.core.preferences.UserPreferencesRepository
 import com.daylight.app.data.entities.PersonalNoteEntity
 import com.daylight.app.data.repository.PersonalNoteRepository
+import com.daylight.app.workers.BackgroundSyncScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,6 +34,7 @@ class SettingsViewModel @Inject constructor(
     private val preferencesRepository: UserPreferencesRepository,
     private val permissionChecker: PermissionChecker,
     private val personalNoteRepository: PersonalNoteRepository,
+    private val backgroundSyncScheduler: BackgroundSyncScheduler,
 ) : ViewModel() {
 
     private val permissionFlow = MutableStateFlow(permissionChecker.currentState())
@@ -70,6 +72,13 @@ class SettingsViewModel @Inject constructor(
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             preferencesRepository.setThemeMode(mode)
+        }
+    }
+
+    fun setBackgroundSyncEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setBackgroundSyncEnabled(enabled)
+            backgroundSyncScheduler.syncSchedule(enabled)
         }
     }
 

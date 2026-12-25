@@ -15,9 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import com.daylight.app.core.preferences.ThemeMode
 import com.daylight.app.core.preferences.UserPreferencesRepository
+import com.daylight.app.system.battery.BatteryCheckpointTracker
 import com.daylight.app.ui.navigation.DaylightNavHost
 import com.daylight.app.ui.navigation.DaylightRoutes
 import com.daylight.app.ui.theme.DaylightTheme
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 sealed interface MainUiState {
@@ -58,6 +61,23 @@ class MainViewModel @Inject constructor(
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject
+    lateinit var batteryCheckpointTracker: BatteryCheckpointTracker
+
+    override fun onStart() {
+        super.onStart()
+        lifecycleScope.launch {
+            batteryCheckpointTracker.capturePassiveSample("ForegroundStart")
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        lifecycleScope.launch {
+            batteryCheckpointTracker.capturePassiveSample("ForegroundStop")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(

@@ -84,4 +84,55 @@ object DaylightFormatters {
         val zdt = Instant.ofEpochMilli(epochMillis).atZone(zoneId)
         return zdt.format(dateTimeFormatter())
     }
+
+    fun formatSleepBatterySummary(
+        startPercent: Int?,
+        endPercent: Int?,
+        durationMinutes: Int,
+    ): SleepBatterySummary? {
+        if (startPercent == null && endPercent == null) return null
+        if (startPercent != null && endPercent != null) {
+            val delta = endPercent - startPercent
+            val primary = when {
+                delta < 0 -> "$startPercent% → $endPercent% (${-delta}% used)"
+                delta > 0 -> "$startPercent% → $endPercent% (+$delta% charged)"
+                else -> "$startPercent% → $endPercent% (0% change)"
+            }
+            val detail = when {
+                delta < 0 && durationMinutes >= 60 -> {
+                    val perHour = (-delta).toDouble() / (durationMinutes.toDouble() / 60.0)
+                    String.format(Locale.getDefault(), "%.1f%%/hr overnight drain", perHour)
+                }
+                else -> "Over ${formatDuration(durationMinutes)}"
+            }
+            val compact = when {
+                delta < 0 -> "${-delta}% battery used"
+                delta > 0 -> "+$delta% charged"
+                else -> "0% battery change"
+            }
+            return SleepBatterySummary(
+                primaryText = primary,
+                detailText = detail,
+                compactBadgeText = compact,
+            )
+        }
+        if (endPercent != null) {
+            return SleepBatterySummary(
+                primaryText = "— → $endPercent%",
+                detailText = "Bedtime % missing (open Daylight within 60m before sleep in zero-background mode)",
+                compactBadgeText = null,
+            )
+        }
+        return SleepBatterySummary(
+            primaryText = "$startPercent% → —",
+            detailText = "Wake % missing (only recorded if synced within 45m after waking)",
+            compactBadgeText = null,
+        )
+    }
 }
+
+data class SleepBatterySummary(
+    val primaryText: String,
+    val detailText: String? = null,
+    val compactBadgeText: String? = null,
+)

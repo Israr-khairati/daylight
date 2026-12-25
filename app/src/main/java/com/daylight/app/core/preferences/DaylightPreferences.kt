@@ -15,6 +15,7 @@ enum class ThemeMode(val storageValue: String, val displayName: String) {
 data class DaylightPreferences(
     val themeMode: ThemeMode = ThemeMode.CLOUD_MIST,
     val onboardingCompleted: Boolean = false,
+    val backgroundSyncEnabled: Boolean = false,
     val dailyScreenTimeGoalMinutes: Int? = null,
     val preferredSleepGoalMinutes: Int? = null,
     val preferredBedtimeMinutes: Int? = null,

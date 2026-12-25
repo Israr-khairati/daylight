@@ -322,8 +322,20 @@ fun HomeScreen(
                                 sleep.confidenceScore >= 55 -> "Medium"
                                 else -> "Low"
                             }
+                            val batterySummary = DaylightFormatters.formatSleepBatterySummary(
+                                sleep.batteryLevelStart,
+                                sleep.batteryLevelEnd,
+                                sleep.durationMinutes,
+                            )
+                            val confLabel = buildString {
+                                append("Estimated sleep window ($confWord confidence, ${sleep.confidenceScore})")
+                                batterySummary?.compactBadgeText?.let {
+                                    append(" · ")
+                                    append(it)
+                                }
+                            }
                             Text(
-                                text = "Estimated sleep window ($confWord confidence, ${sleep.confidenceScore})",
+                                text = confLabel,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                                 modifier = Modifier.weight(1f),

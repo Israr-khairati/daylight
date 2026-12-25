@@ -3,6 +3,7 @@ package com.daylight.app.domain.sleep
 import androidx.room.withTransaction
 import com.daylight.app.core.database.DaylightDatabase
 import com.daylight.app.core.utilities.TimeProvider
+import com.daylight.app.data.dao.BatterySampleDao
 import com.daylight.app.data.dao.ScreenEventDao
 import com.daylight.app.data.dao.SleepSessionDao
 import com.daylight.app.data.entities.SleepSessionEntity
@@ -22,6 +23,7 @@ class SleepSyncEngine @Inject constructor(
     private val database: DaylightDatabase,
     private val screenEventDao: ScreenEventDao,
     private val sleepSessionDao: SleepSessionDao,
+    private val batterySampleDao: BatterySampleDao,
     private val sleepRepository: SleepRepository,
     private val batteryStatusProvider: BatteryStatusProvider,
     private val timeProvider: TimeProvider,
@@ -75,8 +77,24 @@ class SleepSyncEngine @Inject constructor(
                     continue
                 }
 
+                val startSample = batterySampleDao.getNearestAtOrBefore(
+                    targetTime = candidate.startTime,
+                    minTime = candidate.startTime - START_BATTERY_LOOKBACK_MS,
+                ) ?: batterySampleDao.getNearestAfter(
+                    targetTime = candidate.startTime,
+                    maxTime = candidate.startTime + START_BATTERY_LOOKAHEAD_MS,
+                )?.takeIf { it.timestamp < candidate.endTime - START_BATTERY_LOOKBACK_MS }
+
+                val batteryStart = matchingExisting?.batteryLevelStart ?: startSample?.levelPercent
+
+                val endSample = batterySampleDao.getNearestWithinWindow(
+                    targetTime = candidate.endTime,
+                    minTime = candidate.endTime - RECENT_BATTERY_OBSERVATION_MS,
+                    maxTime = candidate.endTime + RECENT_BATTERY_OBSERVATION_MS,
+                )
                 val isFreshWake = abs(now - candidate.endTime) <= RECENT_BATTERY_OBSERVATION_MS
                 val batteryEnd = matchingExisting?.batteryLevelEnd
+                    ?: endSample?.levelPercent
                     ?: if (isFreshWake) currentBattery else null
 
                 val entity = SleepSessionEntity(
@@ -92,7 +110,7 @@ class SleepSyncEngine @Inject constructor(
                     sessionType = candidate.sessionType.storageValue,
                     dataCompleteness = candidate.dataCompleteness.storageValue,
                     detectionMethod = candidate.detectionMethod,
-                    batteryLevelStart = matchingExisting?.batteryLevelStart,
+                    batteryLevelStart = batteryStart,
                     batteryLevelEnd = batteryEnd,
                     zoneId = candidate.zoneId,
                     isManuallyEdited = matchingExisting?.isManuallyEdited ?: false,
@@ -111,6 +129,8 @@ class SleepSyncEngine @Inject constructor(
 
     private companion object {
         const val RECONCILE_LOOKBACK_MS = 8L * 24L * 60L * 60L * 1000L
+        const val START_BATTERY_LOOKBACK_MS = 60L * 60L * 1000L
+        const val START_BATTERY_LOOKAHEAD_MS = 15L * 60L * 1000L
         const val RECENT_BATTERY_OBSERVATION_MS = 45L * 60L * 1000L
     }
 }

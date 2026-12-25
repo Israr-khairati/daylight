@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.daylight.app.core.database.DaylightDatabase
 import com.daylight.app.core.preferences.UserPreferencesRepository
 import com.daylight.app.data.dao.AppUsageDao
+import com.daylight.app.data.dao.BatterySampleDao
 import com.daylight.app.data.dao.DailyUsageDao
 import com.daylight.app.data.dao.DiagnosticLogDao
 import com.daylight.app.data.dao.HourlyUsageDao
@@ -79,6 +80,7 @@ class RoomDataManagementRepository @Inject constructor(
     private val hourlyUsageDao: HourlyUsageDao,
     private val appUsageDao: AppUsageDao,
     private val screenEventDao: ScreenEventDao,
+    private val batterySampleDao: BatterySampleDao,
     private val personalNoteDao: PersonalNoteDao,
     private val diagnosticLogDao: DiagnosticLogDao,
     private val preferencesRepository: UserPreferencesRepository,
@@ -119,6 +121,7 @@ class RoomDataManagementRepository @Inject constructor(
             hourlyUsageDao.deleteAll()
             dailyUsageDao.deleteAll()
             screenEventDao.deleteAll()
+            batterySampleDao.deleteAll()
         }
         preferencesRepository.resetProcessingCheckpoints()
     }
@@ -137,6 +140,7 @@ class RoomDataManagementRepository @Inject constructor(
             hourlyUsageDao.deleteAll()
             dailyUsageDao.deleteAll()
             screenEventDao.deleteAll()
+            batterySampleDao.deleteAll()
             diagnosticLogDao.deleteAll()
         }
         preferencesRepository.resetAllPreferencesPreservingOnboarding(preserveOnboarding)

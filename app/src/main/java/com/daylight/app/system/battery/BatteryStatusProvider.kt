@@ -28,6 +28,22 @@ class AndroidBatteryStatusProvider @Inject constructor(
 
     override fun currentSnapshot(): BatterySnapshot {
         val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        val capacityFromManager = batteryManager
+            ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            ?.takeIf { it in 0..100 }
+
+        val statusFromManager = batteryManager
+            ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS)
+            ?.let { chargingStateForStatus(it) }
+            ?: batteryManager?.isCharging
+
+        if (capacityFromManager != null && statusFromManager != null) {
+            return BatterySnapshot(
+                levelPercent = capacityFromManager,
+                isCharging = statusFromManager,
+            )
+        }
+
         val stickyIntent = context.registerReceiver(
             null,
             IntentFilter(Intent.ACTION_BATTERY_CHANGED),
@@ -39,28 +55,24 @@ class AndroidBatteryStatusProvider @Inject constructor(
             if (level >= 0 && scale > 0) (level * 100) / scale else null
         }
 
-        val capacityFromManager = batteryManager
-            ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-            ?.takeIf { it in 0..100 }
-
         val chargingFromSticky = stickyIntent?.let { intent ->
-            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-            when (status) {
-                BatteryManager.BATTERY_STATUS_CHARGING,
-                BatteryManager.BATTERY_STATUS_FULL,
-                -> true
-                BatteryManager.BATTERY_STATUS_DISCHARGING,
-                BatteryManager.BATTERY_STATUS_NOT_CHARGING,
-                -> false
-                else -> null
-            }
+            chargingStateForStatus(intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1))
         }
 
-        val isCharging = chargingFromSticky ?: batteryManager?.isCharging
         return BatterySnapshot(
             levelPercent = capacityFromManager ?: levelFromSticky,
-            isCharging = isCharging,
+            isCharging = statusFromManager ?: chargingFromSticky,
         )
+    }
+
+    private fun chargingStateForStatus(status: Int): Boolean? = when (status) {
+        BatteryManager.BATTERY_STATUS_CHARGING,
+        BatteryManager.BATTERY_STATUS_FULL,
+        -> true
+        BatteryManager.BATTERY_STATUS_DISCHARGING,
+        BatteryManager.BATTERY_STATUS_NOT_CHARGING,
+        -> false
+        else -> null
     }
 }
 

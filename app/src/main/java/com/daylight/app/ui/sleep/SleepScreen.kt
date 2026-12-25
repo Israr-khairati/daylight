@@ -219,6 +219,17 @@ fun SleepScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                             )
+                            DaylightFormatters.formatSleepBatterySummary(
+                                latest.batteryLevelStart,
+                                latest.batteryLevelEnd,
+                                latest.durationMinutes,
+                            )?.compactBadgeText?.let { batteryLabel ->
+                                Text(
+                                    text = batteryLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                )
+                            }
                         }
                     }
                 }
@@ -462,11 +473,16 @@ fun SleepDetailsScreen(
                                 supportingText = session.sessionType,
                                 value = session.dataCompleteness,
                             )
-                            if (session.batteryLevelStart != null || session.batteryLevelEnd != null) {
+                            DaylightFormatters.formatSleepBatterySummary(
+                                startPercent = session.batteryLevelStart,
+                                endPercent = session.batteryLevelEnd,
+                                durationMinutes = session.durationMinutes,
+                            )?.let { battery ->
                                 DaylightDivider()
                                 DaylightKeyValueRow(
                                     label = "Observed battery",
-                                    value = "${session.batteryLevelStart?.let { "$it%" } ?: "—"} to ${session.batteryLevelEnd?.let { "$it%" } ?: "—"}",
+                                    supportingText = battery.detailText,
+                                    value = battery.primaryText,
                                 )
                             }
                             DaylightDivider()

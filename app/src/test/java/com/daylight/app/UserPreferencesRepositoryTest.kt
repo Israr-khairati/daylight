@@ -38,6 +38,7 @@ class UserPreferencesRepositoryTest {
 
         assertEquals(ThemeMode.CLOUD_MIST, prefs.themeMode)
         assertFalse(prefs.onboardingCompleted)
+        assertFalse(prefs.backgroundSyncEnabled)
         assertNull(prefs.dailyScreenTimeGoalMinutes)
         assertNull(prefs.preferredSleepGoalMinutes)
         assertFalse(prefs.notificationsEnabled)
@@ -48,6 +49,7 @@ class UserPreferencesRepositoryTest {
     fun updatesAndCheckpointReset_persistCorrectly() = runTest {
         val repo = createRepo()
         repo.setThemeMode(ThemeMode.AMOLED_BLACK)
+        repo.setBackgroundSyncEnabled(true)
         repo.setDailyScreenTimeGoalMinutes(240)
         repo.setPreferredSleepGoalMinutes(480)
         repo.setPreferredSleepWindow(1380, 420)
@@ -56,6 +58,7 @@ class UserPreferencesRepositoryTest {
 
         val updated = repo.preferencesFlow.first()
         assertEquals(ThemeMode.AMOLED_BLACK, updated.themeMode)
+        assertTrue(updated.backgroundSyncEnabled)
         assertEquals(240, updated.dailyScreenTimeGoalMinutes)
         assertEquals(480, updated.preferredSleepGoalMinutes)
         assertEquals(1380, updated.preferredBedtimeMinutes)

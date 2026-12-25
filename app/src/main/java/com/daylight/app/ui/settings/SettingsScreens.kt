@@ -364,6 +364,44 @@ fun PreferencesScreen(
                     }
                 }
             }
+
+            item {
+                DaylightCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Periodic background sync",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.textPrimary,
+                            )
+                            Text(
+                                text = "Off by default for zero background battery use. History still refreshes when you open Daylight.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Switch(
+                            checked = uiState.preferences.backgroundSyncEnabled,
+                            onCheckedChange = viewModel::setBackgroundSyncEnabled,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = if (uiState.preferences.backgroundSyncEnabled) {
+                            "Enabled: OS-scheduled 45-minute reconciliation runs when Android permits."
+                        } else {
+                            "Strict zero-background mode: bedtime battery % is only logged if Daylight was opened within 60m before sleeping."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textMuted,
+                    )
+                }
+            }
         }
     }
 }
@@ -442,8 +480,16 @@ fun NotificationsScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         TextButton(onClick = { context.startActivity(viewModel.appDetailsIntent()) }) {
-                            Text("Open App Info", color = colors.primaryAccent)
+                            Text("Open App Info", color = colors.textPrimary)
                         }
+                    }
+                    if (uiState.preferences.notificationsEnabled && !uiState.preferences.backgroundSyncEnabled) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Periodic background sync is Off, so reminders only check when Daylight opens unless enabled in Preferences.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
                     }
                 }
             }

@@ -25,6 +25,7 @@ import com.daylight.app.data.repository.RoomUsageRepository
 import com.daylight.app.domain.sleep.DataCompleteness
 import com.daylight.app.domain.sleep.SleepSyncEngine
 import com.daylight.app.domain.usage.UsageSyncEngine
+import com.daylight.app.system.battery.BatteryCheckpointTracker
 import com.daylight.app.system.battery.BatterySnapshot
 import com.daylight.app.system.battery.BatteryStatusProvider
 import com.daylight.app.system.notifications.LocalNotificationHelper
@@ -142,6 +143,14 @@ class HomeViewModelMidnightTest {
             override fun queryEvents(beginTimeMillis: Long, endTimeMillis: Long) = UsageEventsQueryResult.PermissionDenied
             override fun resolveDefaultLauncherPackage(): String? = null
         }
+        val batteryProvider = object : BatteryStatusProvider {
+            override fun currentSnapshot() = BatterySnapshot(85, false)
+        }
+        val batteryTracker = BatteryCheckpointTracker(
+            batterySampleDao = database.batterySampleDao(),
+            batteryStatusProvider = batteryProvider,
+            timeProvider = mutableTimeProvider,
+        )
         val coordinator = DaylightReconciliationCoordinator(
             usageSyncEngine = UsageSyncEngine(
                 database,
@@ -158,13 +167,14 @@ class HomeViewModelMidnightTest {
                 database,
                 database.screenEventDao(),
                 database.sleepSessionDao(),
+                database.batterySampleDao(),
                 sleepRepo,
-                object : BatteryStatusProvider {
-                    override fun currentSnapshot() = BatterySnapshot(85, false)
-                },
+                batteryProvider,
                 mutableTimeProvider,
             ),
             screenEventDao = database.screenEventDao(),
+            batterySampleDao = database.batterySampleDao(),
+            batteryCheckpointTracker = batteryTracker,
             preferencesRepository = prefs,
             notificationEvaluator = NotificationEvaluator(
                 permissionChecker,

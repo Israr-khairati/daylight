@@ -3,9 +3,15 @@ package com.daylight.app
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.daylight.app.core.preferences.UserPreferencesRepository
 import com.daylight.app.system.notifications.LocalNotificationHelper
 import com.daylight.app.workers.DaylightWorkScheduler
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -20,6 +26,11 @@ class DaylightApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var workScheduler: DaylightWorkScheduler
 
+    @Inject
+    lateinit var preferencesRepository: UserPreferencesRepository
+
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -28,6 +39,25 @@ class DaylightApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         localNotificationHelper.ensureChannelsCreated()
-        workScheduler.ensurePeriodicSyncScheduled()
+        applicationScope.launch {
+            val enabled = runCatching {
+                preferencesRepository.preferencesFlow.first().backgroundSyncEnabled
+            }.getOrDefault(false)
+            if (enabled) {
+                workScheduler.ensurePeriodicSyncScheduled()
+            } else {
+                val hasActiveWork = runCatching {
+                    androidx.work.WorkManager.getInstance(this@DaylightApplication)
+                        .getWorkInfosForUniqueWork(
+                            com.daylight.app.workers.BackgroundSyncStatusProvider.UNIQUE_RECONCILIATION_WORK,
+                        )
+                        .get()
+                        .any { !it.state.isFinished }
+                }.getOrDefault(false)
+                if (hasActiveWork) {
+                    workScheduler.cancelPeriodicSync()
+                }
+            }
+        }
     }
 }

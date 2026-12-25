@@ -10,10 +10,12 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.daylight.app.core.preferences.UserPreferencesRepository
 import com.daylight.app.core.utilities.TimeProvider
+import com.daylight.app.data.dao.BatterySampleDao
 import com.daylight.app.data.dao.ScreenEventDao
 import com.daylight.app.domain.sleep.SleepSyncEngine
 import com.daylight.app.domain.usage.UsageSyncEngine
 import com.daylight.app.domain.usage.UsageSyncOutcome
+import com.daylight.app.system.battery.BatteryCheckpointTracker
 import com.daylight.app.system.notifications.NotificationEvaluator
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -33,6 +35,8 @@ class DaylightReconciliationCoordinator @Inject constructor(
     private val usageSyncEngine: UsageSyncEngine,
     private val sleepSyncEngine: SleepSyncEngine,
     private val screenEventDao: ScreenEventDao,
+    private val batterySampleDao: BatterySampleDao,
+    private val batteryCheckpointTracker: BatteryCheckpointTracker,
     private val preferencesRepository: UserPreferencesRepository,
     private val notificationEvaluator: NotificationEvaluator,
     private val timeProvider: TimeProvider,
@@ -43,6 +47,7 @@ class DaylightReconciliationCoordinator @Inject constructor(
         force: Boolean = false,
         workerName: String = "ForegroundSync",
     ): UsageSyncOutcome = mutex.withLock {
+        batteryCheckpointTracker.capturePassiveSample(workerName)
         val usageOutcome = usageSyncEngine.syncRecentUsage(force = force, workerName = workerName)
         if (usageOutcome is UsageSyncOutcome.Success) {
             sleepSyncEngine.reconcileRecentSleepSessions()
@@ -50,6 +55,7 @@ class DaylightReconciliationCoordinator @Inject constructor(
             val retentionDays = preferencesRepository.preferencesFlow.first().rawEventRetentionDays
             val cutoff = timeProvider.nowMillis() - retentionDays.toLong() * 86_400_000L
             screenEventDao.deleteOlderThan(cutoff)
+            batterySampleDao.deleteOlderThan(cutoff)
 
             notificationEvaluator.evaluateAndNotify()
         }
@@ -62,9 +68,21 @@ class DaylightSyncWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted workerParams: WorkerParameters,
     private val coordinator: DaylightReconciliationCoordinator,
+    private val preferencesRepository: UserPreferencesRepository,
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
+        val backgroundEnabled = runCatching {
+            preferencesRepository.preferencesFlow.first().backgroundSyncEnabled
+        }.getOrDefault(false)
+        if (!backgroundEnabled) {
+            runCatching {
+                WorkManager.getInstance(applicationContext)
+                    .cancelUniqueWork(BackgroundSyncStatusProvider.UNIQUE_RECONCILIATION_WORK)
+            }
+            return Result.success()
+        }
+
         return when (
             coordinator.runFullReconciliation(
                 force = true,
@@ -83,13 +101,17 @@ class DaylightSyncWorker @AssistedInject constructor(
     }
 }
 
+interface BackgroundSyncScheduler {
+    fun syncSchedule(enabled: Boolean)
+}
+
 @Singleton
 class DaylightWorkScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
-) {
+) : BackgroundSyncScheduler {
     /**
      * Schedules lightweight periodic reconciliation every 45 minutes using WorkManager
-     * without network constraints (offline-compliant). No custom boot receiver needed.
+     * without network constraints (offline-compliant), only when explicitly enabled.
      */
     fun ensurePeriodicSyncScheduled(): androidx.work.Operation? {
         return runCatching {
@@ -107,12 +129,33 @@ class DaylightWorkScheduler @Inject constructor(
             )
         }.getOrNull()
     }
+
+    fun cancelPeriodicSync(): androidx.work.Operation? {
+        return runCatching {
+            WorkManager.getInstance(context)
+                .cancelUniqueWork(BackgroundSyncStatusProvider.UNIQUE_RECONCILIATION_WORK)
+        }.getOrNull()
+    }
+
+    override fun syncSchedule(enabled: Boolean) {
+        if (enabled) ensurePeriodicSyncScheduled() else cancelPeriodicSync()
+    }
+}
+
+@dagger.Module
+@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+abstract class BackgroundSyncSchedulerModule {
+    @dagger.Binds
+    @Singleton
+    abstract fun bindBackgroundSyncScheduler(
+        impl: DaylightWorkScheduler,
+    ): BackgroundSyncScheduler
 }
 
 data class BackgroundWorkStatus(
     val isWorkManagerAvailable: Boolean = false,
     val isPeriodicSyncScheduled: Boolean = false,
-    val stateLabel: String = "Not scheduled",
+    val stateLabel: String = "Disabled (Foreground only)",
 )
 
 @Singleton
@@ -125,19 +168,21 @@ class BackgroundSyncStatusProvider @Inject constructor(
                 .getWorkInfosForUniqueWorkFlow(UNIQUE_RECONCILIATION_WORK)
                 .map { infos ->
                     val latest = infos.firstOrNull()
-                    if (latest == null) {
+                    val active = latest != null && (
+                        latest.state == WorkInfo.State.ENQUEUED ||
+                            latest.state == WorkInfo.State.RUNNING
+                        )
+                    if (active) {
+                        BackgroundWorkStatus(
+                            isWorkManagerAvailable = true,
+                            isPeriodicSyncScheduled = true,
+                            stateLabel = "Periodic (45m) • ${latest!!.state.name}",
+                        )
+                    } else {
                         BackgroundWorkStatus(
                             isWorkManagerAvailable = true,
                             isPeriodicSyncScheduled = false,
-                            stateLabel = "Pending schedule",
-                        )
-                    } else {
-                        val active = latest.state == WorkInfo.State.ENQUEUED ||
-                            latest.state == WorkInfo.State.RUNNING
-                        BackgroundWorkStatus(
-                            isWorkManagerAvailable = true,
-                            isPeriodicSyncScheduled = active,
-                            stateLabel = "Periodic (45m) • ${latest.state.name}",
+                            stateLabel = "Disabled (Foreground only)",
                         )
                     }
                 }

@@ -255,8 +255,16 @@ fun DiagnosticsScreen(
                     DaylightDivider()
                     DiagnosticRow(
                         label = "Background work",
-                        value = uiState.workStatus.stateLabel,
-                        valueColor = if (uiState.workStatus.isWorkManagerAvailable) colors.positiveAccent else colors.error,
+                        value = if (uiState.preferences.backgroundSyncEnabled) {
+                            uiState.workStatus.stateLabel
+                        } else {
+                            "Disabled (0% background mode)"
+                        },
+                        valueColor = if (uiState.preferences.backgroundSyncEnabled && !uiState.workStatus.isWorkManagerAvailable) {
+                            colors.error
+                        } else {
+                            colors.positiveAccent
+                        },
                     )
                     DaylightDivider()
                     val availability = if (uiState.summary.screenEventCount > 0 && uiState.earliestEventTimestamp != null) {
@@ -306,7 +314,7 @@ fun DiagnosticsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "OnePlus Nord 4 / OxygenOS background tips",
+                            text = "OnePlus Nord 4 / OxygenOS power tips",
                             style = MaterialTheme.typography.titleSmall,
                             color = colors.textPrimary,
                             modifier = Modifier.weight(1f),
@@ -321,17 +329,21 @@ fun DiagnosticsScreen(
                         Column {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Daylight refreshes history whenever you open the app, so delayed background runs do not lose recent UsageEvents. Only if periodic sync stops for days, check App Info -> Battery usage -> Allow background activity.",
+                                text = "By default Daylight never wakes in background (0% idle power) and parses Android UsageEvents whenever you open it. Bedtime battery is captured automatically when Daylight was opened before sleeping, or enable Periodic background sync in Settings -> Preferences for unattended 45m checkpoints.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             OutlinedButton(
                                 onClick = { context.startActivity(viewModel.appDetailsIntent()) },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(50),
                                 border = BorderStroke(1.dp, colors.cardBorder),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = colors.sheetSurface,
+                                    contentColor = colors.textPrimary,
+                                ),
                             ) {
-                                Text("Open App Info", color = colors.primaryAccent)
+                                Text("Open App Info", color = colors.textPrimary)
                             }
                         }
                     }

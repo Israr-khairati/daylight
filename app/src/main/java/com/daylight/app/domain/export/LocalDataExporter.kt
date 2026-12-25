@@ -102,6 +102,15 @@ class LocalDataExporter @Inject constructor(
 
         sb.appendLine("SECTION,RECORD_TYPE,DATE_OR_WAKE_DATE,PRIMARY_VALUE,SECONDARY_VALUE,DETAIL_1,DETAIL_2,DETAIL_3")
         for (s in snapshot.sleepSessions) {
+            val batteryNote = DaylightFormatters.formatSleepBatterySummary(
+                s.batteryLevelStart,
+                s.batteryLevelEnd,
+                s.durationMinutes,
+            )?.primaryText
+            val detail3 = listOfNotNull(
+                "${s.dataCompleteness}; interruptions=${s.interruptionMinutes}m",
+                batteryNote?.let { "battery=$it" },
+            ).joinToString("; ")
             sb.appendLine(
                 listOf(
                     "SLEEP",
@@ -111,7 +120,7 @@ class LocalDataExporter @Inject constructor(
                     "Confidence ${s.confidenceScore}/100",
                     DaylightFormatters.formatTimestamp(s.startTime, snapshot.zoneId),
                     DaylightFormatters.formatTimestamp(s.endTime, snapshot.zoneId),
-                    "${s.dataCompleteness}; interruptions=${s.interruptionMinutes}m",
+                    detail3,
                 ).joinToString(",") { csvCell(it) },
             )
         }
@@ -184,9 +193,14 @@ class LocalDataExporter @Inject constructor(
             lines += PdfReportLine("No estimated sleep sessions stored.")
         } else {
             snapshot.sleepSessions.take(MAX_PDF_SECTION_ROWS).forEach { s ->
+                val batteryNote = DaylightFormatters.formatSleepBatterySummary(
+                    s.batteryLevelStart,
+                    s.batteryLevelEnd,
+                    s.durationMinutes,
+                )?.primaryText?.let { " | Battery $it" }.orEmpty()
                 appendWrappedBody(
                     lines,
-                    "${s.wakeDate} | ${s.sessionType} | ${DaylightFormatters.formatDuration(s.durationMinutes)} | Conf ${s.confidenceScore}/100 | ${s.dataCompleteness}",
+                    "${s.wakeDate} | ${s.sessionType} | ${DaylightFormatters.formatDuration(s.durationMinutes)} | Conf ${s.confidenceScore}/100 | ${s.dataCompleteness}$batteryNote",
                 )
             }
             if (snapshot.sleepSessions.size > MAX_PDF_SECTION_ROWS) {
