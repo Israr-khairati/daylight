@@ -16,12 +16,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.daylight.app.core.permissions.DaylightPermissionState
@@ -489,6 +492,102 @@ class ComposeOnboardingAndThemeTest {
                 .isNotEmpty()
         }
         composeRule.onNodeWithText("12% battery used").assertIsDisplayed()
+    }
+
+    @Test
+    fun sleepDetailsScreen_rendersCalculatedTotalHoursAndChronologicalNightTimeline() {
+        val zone = ZoneId.of("UTC")
+        val sleep1Start = ZonedDateTime.of(2026, 12, 22, 23, 30, 0, 0, zone).toInstant().toEpochMilli()
+        val wake1Start = ZonedDateTime.of(2026, 12, 23, 2, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val sleep2Start = ZonedDateTime.of(2026, 12, 23, 2, 25, 0, 0, zone).toInstant().toEpochMilli()
+        val wakeFinal = ZonedDateTime.of(2026, 12, 23, 7, 0, 0, 0, zone).toInstant().toEpochMilli()
+
+        val encodedTimeline = com.daylight.app.domain.sleep.SleepTimelineCodec.encode(
+            listOf(
+                com.daylight.app.domain.sleep.SleepTimelineSegment(
+                    sleep1Start,
+                    wake1Start,
+                    com.daylight.app.domain.sleep.SleepSegmentType.SLEEP,
+                ),
+                com.daylight.app.domain.sleep.SleepTimelineSegment(
+                    wake1Start,
+                    sleep2Start,
+                    com.daylight.app.domain.sleep.SleepSegmentType.AWAKE_PHONE,
+                ),
+                com.daylight.app.domain.sleep.SleepTimelineSegment(
+                    sleep2Start,
+                    wakeFinal,
+                    com.daylight.app.domain.sleep.SleepSegmentType.SLEEP,
+                ),
+            ),
+        )
+        val session = SleepSessionEntity(
+            id = 9L,
+            startTime = sleep1Start,
+            endTime = wakeFinal,
+            wakeDate = "2026-12-23",
+            durationMinutes = 425,
+            confidenceScore = 72,
+            confidenceBreakdown = "Net sleep 7h 5m across 7h 30m window",
+            interruptionMinutes = 25,
+            interruptionCount = 1,
+            sessionType = SleepSessionType.PRIMARY_SLEEP.storageValue,
+            dataCompleteness = "COMPLETE",
+            detectionMethod = "SCREEN_INACTIVITY_V2",
+            zoneId = zone.id,
+            createdAt = wakeFinal,
+            timelineSegments = encodedTimeline,
+        )
+        val savedStateHandle = androidx.lifecycle.SavedStateHandle(
+            mapOf(com.daylight.app.ui.navigation.DaylightRoutes.SLEEP_DETAILS_ARG to 9L),
+        )
+        val detailsViewModel = com.daylight.app.ui.sleep.SleepDetailsViewModel(
+            savedStateHandle = savedStateHandle,
+            sleepRepository = FakeSleepRepository(listOf(session)),
+            personalNoteRepository = FakePersonalNoteRepository(),
+            screenEventDao = FakeEmptyScreenEventDao(),
+        )
+
+        composeRule.setContent {
+            DaylightTheme {
+                Box(modifier = Modifier.width(360.dp)) {
+                    com.daylight.app.ui.sleep.SleepDetailsScreen(
+                        onBack = {},
+                        viewModel = detailsViewModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("7h 5m", substring = false)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithText("7h 5m").assertIsDisplayed()
+        composeRule.onNodeWithText("7h 30m night span · 25m awake on phone").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Night timeline"))
+        composeRule.onNodeWithText("Night timeline").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("2h 30m"))
+        composeRule.onNodeWithText("2h 30m").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("25m"))
+        composeRule.onNodeWithText("25m").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("4h 35m"))
+        composeRule.onNodeWithText("4h 35m").assertIsDisplayed()
+    }
+
+    private class FakeEmptyScreenEventDao : com.daylight.app.data.dao.ScreenEventDao {
+        override suspend fun insertIgnoreDuplicates(events: List<com.daylight.app.data.entities.ScreenEventEntity>) =
+            emptyList<Long>()
+
+        override suspend fun getBetween(startTimestamp: Long, endTimestamp: Long) =
+            emptyList<com.daylight.app.data.entities.ScreenEventEntity>()
+
+        override fun observeCount() = flowOf(0)
+        override fun observeEarliestTimestamp() = flowOf<Long?>(null)
+        override fun observeLatestTimestamp() = flowOf<Long?>(null)
+        override suspend fun deleteOlderThan(cutoffTimestamp: Long) = 0
+        override suspend fun deleteAll() = Unit
     }
 
     private class FakePermissionChecker : PermissionChecker {

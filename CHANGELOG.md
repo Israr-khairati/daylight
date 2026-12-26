@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.8] — 2026-12-26 (`versionCode 11`)
+### Net Split-Night Sleep Calculation, Night Timeline & Showcase Gallery
+- **Net Sleep Calculation & Split-Night Merging (`SleepDetectionEngine`, `SleepSyncEngine`):** Excludes awake phone-use minutes from calculated `durationMinutes` across both brief (`<= 5m`) checks and mid-night wakeups; bridges nocturnal `>= 90m` sleep bouts separated by `<= 45m` phone activity (up to `90m` when both bouts `>= 3h`, capped at `90m` total night wake time and blocked across shutdown/reboot gaps); automatically consolidates superseded legacy split rows without losing linked notes.
+- **True Proportional Timeline Bar & Chronological Phase View (`SleepComponents`, `SleepDetailsScreen`):** Replaced centered placeholder wake markers with exact clock-positioned `SLEEP` vs `AWAKE_PHONE` segments across Home, Sleep, and Session Details cards; added a dedicated **Night timeline** breakdown inside `Sleep window details` showing exact start–end times, phase status, and durations (with live `ScreenEventDao` reconstruction fallback for older rows).
+- **Room `v3` Migration & Backup Support:** Added `timelineSegments` (`@ColumnInfo(defaultValue = "''")`) with deterministic `MIGRATION_2_3`, schema `3.json`, `LocalBackupManager` export/restore round-trip support, and updated `README.md` with the 6-slide Cloud Mist showcase gallery (`docs/screenshots/`).
+- **Verification:** `56 / 56` JVM/Robolectric tests pass (`0` failed, `0` skipped — including split-night consolidation, `MIGRATION_2_3`, backup round-trip, and `SleepDetailsScreen` Compose UI tests), `0` Lint errors and `0` code/resource warnings, and release APK passes `aapt2 dump permissions` zero-network audit.
+
 ## [1.0.7] — 2026-12-25 (`versionCode 10`)
 ### Production Readiness Hardening, Local JSON Backup/Restore & Strings Externalization
 - **Local JSON Backup & Transactional Restore (`LocalBackupManager`):** Added **Export Backup** (`CreateDocument("application/json")`) and **Restore Backup** (`OpenDocument`) under `Settings -> Privacy & data`, using built-in `org.json` with a `10 MB` cap, strict `formatVersion = 1` validation, bounded field sanitization, `@Transaction` atomic merge, idempotent duplicate skipping, and tombstone respect so deleted sleep sessions are never resurrected.

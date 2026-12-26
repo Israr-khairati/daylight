@@ -2,7 +2,7 @@
 
 **Daylight** is an offline-first, privacy-focused native Android personal intelligence dashboard built with **Kotlin** and **Jetpack Compose**. Inspired by minimal system wellbeing dashboards such as Vivo Jovi Home and OxygenOS, Daylight tracks screen time, application usage, phone-free intervals, and estimated sleep windows **100% locally on your device**—with no user accounts, no cloud sync, no analytics SDKs, and no internet permission.
 
-- **Current Version:** `v1.0.7` (`versionCode 10`)
+- **Current Version:** `v1.0.8` (`versionCode 11`)
 - **Latest APK Download:** [GitHub Releases](https://github.com/Israr-khairati/daylight/releases/latest)
 - **Platform:** Android 9.0+ (`minSdk 28`, `targetSdk 35`)
 - **Primary Target Hardware:** OnePlus Nord 4 (OxygenOS 14 / 15)
@@ -22,7 +22,7 @@
 
 ## Download, Install & OTA Updates
 
-1. **Direct Download:** Open the [Latest GitHub Release](https://github.com/Israr-khairati/daylight/releases/latest) on Android and tap `Daylight-v1.0.7-release.apk`.
+1. **Direct Download:** Open the [Latest GitHub Release](https://github.com/Israr-khairati/daylight/releases/latest) on Android and tap `Daylight-v1.0.8-release.apk`.
 2. **Automatic OTA Updates (while Daylight remains 100% offline):**
    - Daylight never includes `INTERNET` or self-installer permissions, so it does not phone home on its own.
    - Install **[Obtainium](https://obtainium.imranr.dev/)** and add `https://github.com/Israr-khairati/daylight` to receive automatic release notifications and seamless one-tap upgrades (all CI releases and local builds share the same signing certificate).
@@ -71,10 +71,10 @@ Daylight enforces an **absolute offline architecture** (`0` network capabilities
 ### 3. Sleep Estimation (`Sleep` & `Sleep Details`)
 - **Automatic Screen-State Reconstruction:** Analyzes `SCREEN_INTERACTIVE`, `SCREEN_NON_INTERACTIVE`, keyguard (`KEYGUARD_SHOWN`/`KEYGUARD_HIDDEN`), `USER_INTERACTION`, and power events (`DEVICE_SHUTDOWN`/`DEVICE_STARTUP`).
 - **Detection Rules:**
-  - `3h–14h` inactivity candidates (`180–840` min) with optional `PRIMARY_SLEEP` (overnight/longest per wake date) vs `NAP` separation.
-  - Merges brief interruptions (`<= 5` min gap) while cumulative interruptions stay within a `10`-minute budget; ignores `< 30s` transient wakes only when keyguard/interaction evidence confirms the device stayed locked.
+  - `3h–14h` net inactivity candidates (`180–840` min) excluding awake phone-use intervals (`durationMinutes` reflects true estimated sleep), with `PRIMARY_SLEEP` vs `NAP` separation.
+  - Merges brief wakes (`<= 5` min gap, `10` min budget), bridges nocturnal `>= 90` min sleep bouts across `<= 45` min mid-night phone use (up to `90` min when both bouts `>= 3h`, capped at `90` min cumulative awake time), and filters `< 30s` transient locked wakes via keyguard evidence.
   - Treats `DEVICE_SHUTDOWN` or unpaired `DEVICE_STARTUP` battery-depletion gaps conservatively as interrupted/non-sleep intervals rather than inflating sleep duration.
-- **Explainable Confidence (`0–100`):** Scored across inactivity duration (`35`), historical bedtime consistency (`20`), wake consistency (`20`), overnight timing (`15`), and supporting battery/keyguard signals (`10`). Requires `>= 3` prior `PRIMARY_SLEEP` sessions before claiming bedtime/wake consistency.
+- **Chronological Night Timeline & Explainable Confidence (`0–100`):** Renders exact clock-positioned sleep/awake bars on Home and Sleep cards plus a detailed **Night timeline** breakdown inside `Sleep window details` alongside confidence scoring (`35` duration, `20+20` baseline consistency after `>= 3` nights, `15` timing, `10` signals).
 - **Weekly Chart, Schedule Averages & History:** Interactive 7-night TalkBack-accessible duration bar chart, virtualized recorded-session list, session confidence breakdowns, linked personal notes, and **soft-delete tombstones** preventing historical reconciliation from restoring user-deleted sessions.
 
 ### 4. Digital Wellbeing & App Analytics (`Usage` & `App Details`)
@@ -94,7 +94,7 @@ Daylight enforces an **absolute offline architecture** (`0` network capabilities
 - **Privacy, Local Backup & Export:** Record counts overview, selective deletion (sleep / usage / notes / full wipe), and explicit **Storage Access Framework** (`CreateDocument` / `OpenDocument`) exports & restore:
   - **CSV:** Formula-injection protection neutralizing leading `=`, `+`, `-`, `@`, `\t`, and whitespace-prefixed formulas.
   - **PDF:** Native Android `PdfDocument` A4 paginated reports with clean `90`-character word wrapping (`500`-row per-section bound with explicit CSV archive notice).
-  - **JSON Backup & Restore (`LocalBackupManager`):** Self-contained schema-v1 backup (`org.json`, `10 MB` cap, bounded sanitization, transactional idempotent merge) that preserves soft-delete tombstones.
+  - **JSON Backup & Restore (`LocalBackupManager`):** Self-contained schema-v1 backup (`org.json`, `10 MB` cap, bounded sanitization, transactional idempotent merge) that preserves soft-delete tombstones and per-session `timelineSegments`.
 - **Diagnostics Screen:** Live transparency into Usage Access status, Notification permission status, zero-background / optional WorkManager sync state, last successful sync/retrieval timestamps, data completeness, and bounded (`100`-row) sanitized local run logs with manual reconciliation trigger.
 
 ---
@@ -105,7 +105,7 @@ Daylight enforces an **absolute offline architecture** (`0` network capabilities
 | --- | --- |
 | Language & UI | Kotlin `2.0.21`, Jetpack Compose (`BOM 2024.12.01`), Material 3 |
 | Architecture & DI | MVVM + Clean Domain/Repository Layers, Dagger Hilt `2.53.1` (`KSP`) |
-| Persistence | Room SQLite `2.6.1` (`exportSchema = true`, `version = 2` with `MIGRATION_1_2`), Preferences DataStore `1.1.1` with `ReplaceFileCorruptionHandler` |
+| Persistence | Room SQLite `2.6.1` (`exportSchema = true`, `version = 3` with `MIGRATION_1_2` & `MIGRATION_2_3`), Preferences DataStore `1.1.1` with `ReplaceFileCorruptionHandler` |
 | System & Background | `UsageStatsManager`, `UsageEvents`, `PackageManager`, `BatteryManager`, opt-in `WorkManager 2.10.0`, `NotificationManager` |
 | Tooling & Lockfiles | AGP `8.7.3`, Gradle `8.10.2` with `dependencyLocking` (`app/gradle.lockfile`, `settings-gradle.lockfile`) |
 | Testing | JUnit 4, Kotlin Coroutines Test, Robolectric `4.14.1`, Room/WorkManager Testing, Compose UI Testing, AndroidX Instrumentation |
@@ -115,7 +115,7 @@ Daylight enforces an **absolute offline architecture** (`0` network capabilities
 ```text
 app/src/main/java/com/daylight/app/
 ├── core/
-│   ├── database/       # DaylightDatabase (Room v2, 8 tables), DatabaseMigrations, Hilt module
+│   ├── database/       # DaylightDatabase (Room v3, 8 tables), DatabaseMigrations, Hilt module
 │   ├── permissions/    # Usage Access & Notification runtime/settings permission helpers
 │   ├── preferences/    # DataStore schema + corruption-safe repository
 │   └── utilities/      # Locale-aware formatters, battery-drain summaries & TimeProvider
@@ -124,7 +124,7 @@ app/src/main/java/com/daylight/app/
 │   ├── dao/            # Deduplication indices, soft-delete queries, bounded diagnostics
 │   └── repository/     # Room repositories + transactional data management
 ├── domain/
-│   ├── sleep/          # Pure Kotlin sleep reconstruction engine & confidence scoring
+│   ├── sleep/          # Pure Kotlin sleep reconstruction engine, timeline codec & confidence scoring
 │   ├── usage/          # Screen/app usage calculator & bounded historical reconciliation sync
 │   ├── insights/       # Deterministic weekly/monthly/routine insights rules
 │   └── export/         # Safe CSV/PDF exporter & transactional JSON backup/restore manager
@@ -157,7 +157,7 @@ app/src/main/java/com/daylight/app/
 ### Local Commands
 
 ```bash
-# Run all 51 JVM & Robolectric unit, Room, WorkManager, backup/export, midnight, and Compose UI tests
+# Run all 56 JVM & Robolectric unit, Room, WorkManager, backup/export, midnight, and Compose UI tests
 ./gradlew testDebugUnitTest --no-daemon
 
 # Compile Android instrumentation smoke test APK
@@ -187,10 +187,10 @@ app/src/main/java/com/daylight/app/
 
 | Check Area | Environment | Result |
 | --- | --- | --- |
-| Unit, Room, WorkManager, Backup/Export, Midnight & Compose UI Tests | Build VM (JVM + Robolectric, `360dp` / `2.0x` font scale) | **51 / 51 Passed** (`0` failed, `0` skipped) |
+| Unit, Room, WorkManager, Backup/Export, Midnight & Compose UI Tests | Build VM (JVM + Robolectric, `360dp` / `2.0x` font scale) | **56 / 56 Passed** (`0` failed, `0` skipped) |
 | Android Lint | Build VM | **0 errors**, **0 code/resource warnings** |
 | Offline Permission Audit (`aapt2`) | Build VM | **Pass** (Zero `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `QUERY_ALL_PACKAGES`) |
-| Signed Release Build (`R8` + APK Signer v2) | Build VM | **Pass** (`3.3 MB` minified APK verified) |
+| Minified Release Build (`R8` + GitHub CI Signing) | Build VM / CI | **Pass** (`3.3 MB` minified release APK built & audited) |
 | Device Instrumentation Smoke Suite (`androidTest`) | Build VM / Physical Device | Compiled (`app-debug-androidTest.apk`); awaiting `./gradlew connectedDebugAndroidTest` on OnePlus Nord 4 |
 | Hardware Runtime, 24–48h Battery, Airplane Mode Reboot & TalkBack | Physical OnePlus Nord 4 | **Pending Manual Device Validation** — see [OnePlus Nord 4 Checklist](docs/ONEPLUS_NORD_4_VALIDATION_CHECKLIST.md) |
 

@@ -254,6 +254,95 @@ class SleepSyncAndWorkerTest {
     }
 
     @Test
+    fun sleepSyncEngine_consolidatesLegacySplitSessionsAndReassignsNotes() = runTest {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val sleep1Start = ZonedDateTime.of(2026, 12, 22, 23, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val wake1Start = ZonedDateTime.of(2026, 12, 23, 2, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val sleep2Start = ZonedDateTime.of(2026, 12, 23, 2, 30, 0, 0, zone).toInstant().toEpochMilli()
+        val wakeFinal = ZonedDateTime.of(2026, 12, 23, 7, 0, 0, 0, zone).toInstant().toEpochMilli()
+
+        // Seed legacy v1.0.7 split rows: 11 PM-2 AM saved as NAP and 2:30-7 AM saved as PRIMARY_SLEEP
+        val legacyNapId = database.sleepSessionDao().upsert(
+            com.daylight.app.data.entities.SleepSessionEntity(
+                startTime = sleep1Start,
+                endTime = wake1Start,
+                wakeDate = "2026-12-23",
+                durationMinutes = 180,
+                confidenceScore = 50,
+                confidenceBreakdown = "Legacy",
+                interruptionMinutes = 0,
+                interruptionCount = 0,
+                sessionType = "NAP",
+                dataCompleteness = "COMPLETE",
+                detectionMethod = "SCREEN_INACTIVITY_V1",
+                batteryLevelStart = 88,
+                batteryLevelEnd = 85,
+                zoneId = zone.id,
+                createdAt = wake1Start,
+            ),
+        )
+        database.sleepSessionDao().upsert(
+            com.daylight.app.data.entities.SleepSessionEntity(
+                startTime = sleep2Start,
+                endTime = wakeFinal,
+                wakeDate = "2026-12-23",
+                durationMinutes = 270,
+                confidenceScore = 60,
+                confidenceBreakdown = "Legacy",
+                interruptionMinutes = 0,
+                interruptionCount = 0,
+                sessionType = "PRIMARY_SLEEP",
+                dataCompleteness = "COMPLETE",
+                detectionMethod = "SCREEN_INACTIVITY_V1",
+                batteryLevelStart = 81,
+                batteryLevelEnd = 74,
+                zoneId = zone.id,
+                createdAt = wakeFinal,
+            ),
+        )
+        database.personalNoteDao().insert(
+            com.daylight.app.data.entities.PersonalNoteEntity(
+                date = "2026-12-23",
+                sleepSessionId = legacyNapId,
+                title = "Woke for water",
+                content = "Checked phone 30m at 2 AM",
+                createdAt = wake1Start,
+                updatedAt = wake1Start,
+            ),
+        )
+
+        val (coordinator, _, sleepRepo) = createCoordinator(context) {
+            UsageEventsQueryResult.Success(
+                events = listOf(
+                    RawUsageEvent(sleep1Start, UsageEventTypes.SCREEN_NON_INTERACTIVE, "android"),
+                    RawUsageEvent(wake1Start, UsageEventTypes.SCREEN_INTERACTIVE, "android"),
+                    RawUsageEvent(sleep2Start, UsageEventTypes.SCREEN_NON_INTERACTIVE, "android"),
+                    RawUsageEvent(wakeFinal, UsageEventTypes.SCREEN_INTERACTIVE, "android"),
+                ),
+                queriedFromMillis = sleep1Start,
+                queriedToMillis = nowMillis,
+            )
+        }
+
+        val outcome = coordinator.runFullReconciliation(force = true, workerName = "ConsolidationSync")
+        assertTrue(outcome is UsageSyncOutcome.Success)
+
+        val activeSessions = sleepRepo.observeAllActive().first()
+        assertEquals(1, activeSessions.size)
+        val merged = activeSessions.single()
+        assertEquals("PRIMARY_SLEEP", merged.sessionType)
+        assertEquals(450, merged.durationMinutes) // 180 + 270 net across 480m span
+        assertEquals(30, merged.interruptionMinutes)
+        assertEquals(88, merged.batteryLevelStart)
+        assertEquals(74, merged.batteryLevelEnd)
+        assertEquals(3, com.daylight.app.domain.sleep.SleepTimelineCodec.decode(merged.timelineSegments).size)
+
+        val migratedNotes = database.personalNoteDao().observeBySleepSession(merged.id).first()
+        assertEquals(1, migratedNotes.size)
+        assertEquals("Woke for water", migratedNotes.first().title)
+    }
+
+    @Test
     fun workScheduler_cancelsBackgroundWorkWhenZeroBackgroundModeActive() = runTest {
         val context: Context = ApplicationProvider.getApplicationContext()
         val (coordinator, prefs, _) = createCoordinator(context) {

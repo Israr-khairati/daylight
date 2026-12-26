@@ -77,7 +77,7 @@ class SleepDetectionEngineTest {
 
     @Test
     fun shortInterruption2Minutes_mergesIntoEstimatedWindowWhilePreservingCounts() {
-        // PRD 6.2.4 exact example: 11:20 PM -> 2:15 AM (2m wake) 2:17 AM -> 7:10 AM
+        // PRD 6.2.4 exact example: 11:20 PM -> 2:15 AM (175m sleep) + 2m wake + 2:17 AM -> 7:10 AM (293m sleep)
         val events = listOf(
             ev(ts(2026, 12, 22, 23, 20), SleepDetectionEngine.EVENT_KEYGUARD_SHOWN),
             ev(ts(2026, 12, 22, 23, 20), SleepDetectionEngine.EVENT_SCREEN_NON_INTERACTIVE),
@@ -92,9 +92,10 @@ class SleepDetectionEngineTest {
         val s = result.first()
         assertEquals(ts(2026, 12, 22, 23, 20), s.startTime)
         assertEquals(ts(2026, 12, 23, 7, 10), s.endTime)
-        assertEquals(470, s.durationMinutes)
+        assertEquals(468, s.durationMinutes)
         assertEquals(1, s.interruptionCount)
         assertEquals(2, s.interruptionMinutes)
+        assertEquals(3, s.segments.size)
     }
 
     @Test
@@ -135,7 +136,7 @@ class SleepDetectionEngineTest {
             ev(ts(2026, 12, 23, 7, 0), SleepDetectionEngine.EVENT_SCREEN_INTERACTIVE),
         )
         val result = engine.detectSleepWindows(events, emptyList(), zone, ts(2026, 12, 23, 8, 0))
-        // First 3 blocks merged = 23:00 to 03:00 (240m, 8m interrupted); last block 03:04 to 07:00 (236m)
+        // First 3 blocks merged = 23:00 to 03:00 (232m net sleep, 8m interrupted); last block 03:04 to 07:00 (236m)
         assertEquals(2, result.size)
         assertTrue(result.all { it.interruptionMinutes <= 10 })
     }
@@ -151,6 +152,67 @@ class SleepDetectionEngineTest {
         val result = engine.detectSleepWindows(events, emptyList(), zone, ts(2026, 12, 23, 8, 0))
         assertEquals(1, result.size)
         assertEquals(300, result.first().durationMinutes)
+    }
+
+    @Test
+    fun midNightPhoneWake25Minutes_calculatesNetHoursAndPreservesTimeline() {
+        // Slept 11:30 PM -> 2:00 AM (150m), used phone 2:00 AM -> 2:25 AM (25m), slept 2:25 AM -> 7:00 AM (275m)
+        val events = listOf(
+            ev(ts(2026, 12, 22, 23, 30), SleepDetectionEngine.EVENT_KEYGUARD_SHOWN),
+            ev(ts(2026, 12, 22, 23, 30), SleepDetectionEngine.EVENT_SCREEN_NON_INTERACTIVE),
+            ev(ts(2026, 12, 23, 2, 0), SleepDetectionEngine.EVENT_SCREEN_INTERACTIVE),
+            ev(ts(2026, 12, 23, 2, 0, 5), SleepDetectionEngine.EVENT_KEYGUARD_HIDDEN),
+            ev(ts(2026, 12, 23, 2, 25), SleepDetectionEngine.EVENT_KEYGUARD_SHOWN),
+            ev(ts(2026, 12, 23, 2, 25), SleepDetectionEngine.EVENT_SCREEN_NON_INTERACTIVE),
+            ev(ts(2026, 12, 23, 7, 0), SleepDetectionEngine.EVENT_SCREEN_INTERACTIVE),
+        )
+        val result = engine.detectSleepWindows(events, emptyList(), zone, ts(2026, 12, 23, 8, 0))
+
+        assertEquals(1, result.size)
+        val session = result.first()
+        assertEquals(SleepSessionType.PRIMARY_SLEEP, session.sessionType)
+        assertEquals(425, session.durationMinutes) // 150m + 275m = 7h 05m actual net sleep (excludes 25m phone wake)
+        assertEquals(25, session.interruptionMinutes)
+        assertEquals(1, session.interruptionCount)
+        assertEquals(3, session.segments.size)
+        assertEquals(150, session.segments[0].durationMinutes)
+        assertEquals(com.daylight.app.domain.sleep.SleepSegmentType.AWAKE_PHONE, session.segments[1].type)
+        assertEquals(25, session.segments[1].durationMinutes)
+        assertEquals(275, session.segments[2].durationMinutes)
+
+        val encoded = com.daylight.app.domain.sleep.SleepTimelineCodec.encode(session.segments)
+        assertEquals(session.segments, com.daylight.app.domain.sleep.SleepTimelineCodec.decode(encoded))
+    }
+
+    @Test
+    fun multipleExtendedMidNightWakes_andFullMorningBreakRespectBoundaries() {
+        // Two nocturnal wakes (15m + 20m) within 90m budget -> 5 chronological timeline segments
+        val multiWakeEvents = listOf(
+            ev(ts(2026, 12, 22, 23, 0), SleepDetectionEngine.EVENT_SCREEN_NON_INTERACTIVE),
+            ev(ts(2026, 12, 23, 1, 30), SleepDetectionEngine.EVENT_SCREEN_INTERACTIVE),
+            ev(ts(2026, 12, 23, 1, 45), SleepDetectionEngine.EVENT_SCREEN_NON_INTERACTIVE),
+            ev(ts(2026, 12, 23, 4, 0), SleepDetectionEngine.EVENT_SCREEN_INTERACTIVE),
+            ev(ts(2026, 12, 23, 4, 20), SleepDetectionEngine.EVENT_SCREEN_NON_INTERACTIVE),
+            ev(ts(2026, 12, 23, 7, 0), SleepDetectionEngine.EVENT_SCREEN_INTERACTIVE),
+        )
+        val multiResult = engine.detectSleepWindows(multiWakeEvents, emptyList(), zone, ts(2026, 12, 23, 8, 0))
+        assertEquals(1, multiResult.size)
+        val multiSession = multiResult.first()
+        assertEquals(445, multiSession.durationMinutes) // 150 + 135 + 160
+        assertEquals(35, multiSession.interruptionMinutes)
+        assertEquals(2, multiSession.interruptionCount)
+        assertEquals(5, multiSession.segments.size)
+
+        // Awake 2h in the morning (5:30 -> 7:30 AM) before resting again must NOT merge into 11 PM sleep
+        val morningAwakeEvents = listOf(
+            ev(ts(2026, 12, 22, 23, 0), SleepDetectionEngine.EVENT_SCREEN_NON_INTERACTIVE),
+            ev(ts(2026, 12, 23, 5, 30), SleepDetectionEngine.EVENT_SCREEN_INTERACTIVE),
+            ev(ts(2026, 12, 23, 7, 30), SleepDetectionEngine.EVENT_SCREEN_NON_INTERACTIVE),
+            ev(ts(2026, 12, 23, 9, 30), SleepDetectionEngine.EVENT_SCREEN_INTERACTIVE),
+        )
+        val morningResult = engine.detectSleepWindows(morningAwakeEvents, emptyList(), zone, ts(2026, 12, 23, 10, 0))
+        assertEquals(1, morningResult.size)
+        assertEquals(390, morningResult.first().durationMinutes)
     }
 
     @Test

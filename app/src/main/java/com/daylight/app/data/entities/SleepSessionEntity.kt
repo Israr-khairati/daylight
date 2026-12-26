@@ -1,5 +1,6 @@
 package com.daylight.app.data.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -33,4 +34,7 @@ data class SleepSessionEntity(
     val isDeleted: Boolean = false,
     val deletedAt: Long? = null,
     val createdAt: Long,
+    @ColumnInfo(defaultValue = "''")
+    val timelineSegments: String = "",
 )
+

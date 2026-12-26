@@ -67,6 +67,9 @@ interface SleepSessionDao {
     @Query("SELECT COUNT(*) FROM sleep_sessions WHERE isDeleted = 0")
     fun observeActiveCount(): Flow<Int>
 
+    @Query("DELETE FROM sleep_sessions WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
     @Query("DELETE FROM sleep_sessions")
     suspend fun deleteAll()
 }

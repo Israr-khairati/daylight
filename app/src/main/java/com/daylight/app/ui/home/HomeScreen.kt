@@ -53,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -67,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.daylight.app.R
 import com.daylight.app.core.utilities.DaylightFormatters
 import com.daylight.app.domain.insights.InsightsEngine
+import com.daylight.app.domain.sleep.SleepTimelineCodec
 import com.daylight.app.ui.components.AppIconBadge
 import com.daylight.app.ui.components.CircularGaugeRing
 import com.daylight.app.ui.components.DaylightCard
@@ -298,9 +300,13 @@ fun HomeScreen(
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
+                        val sleepSegments = remember(sleep.timelineSegments) {
+                            SleepTimelineCodec.decode(sleep.timelineSegments)
+                        }
                         SleepTimelineIndicator(
                             totalMinutes = sleep.durationMinutes,
                             interruptionMinutes = sleep.interruptionMinutes,
+                            segments = sleepSegments,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
@@ -341,11 +347,20 @@ fun HomeScreen(
                                     else -> R.string.common_confidence_low
                                 },
                             )
+                            val spanMinutes = ((sleep.endTime - sleep.startTime).coerceAtLeast(0L) / 60_000L).toInt()
                             val batterySummary = DaylightFormatters.formatSleepBatterySummary(
                                 sleep.batteryLevelStart,
                                 sleep.batteryLevelEnd,
-                                sleep.durationMinutes,
+                                spanMinutes.coerceAtLeast(sleep.durationMinutes),
                             )
+                            val awakeBadge = if (sleep.interruptionMinutes > 0) {
+                                stringResource(
+                                    R.string.home_sleep_awake_badge,
+                                    DaylightFormatters.formatDuration(sleep.interruptionMinutes),
+                                )
+                            } else {
+                                null
+                            }
                             val confSummaryBase = stringResource(
                                 R.string.home_sleep_confidence_summary,
                                 confWord,
@@ -353,6 +368,10 @@ fun HomeScreen(
                             )
                             val confLabel = buildString {
                                 append(confSummaryBase)
+                                awakeBadge?.let {
+                                    append(" · ")
+                                    append(it)
+                                }
                                 batterySummary?.compactBadgeText?.let {
                                     append(" · ")
                                     append(it)

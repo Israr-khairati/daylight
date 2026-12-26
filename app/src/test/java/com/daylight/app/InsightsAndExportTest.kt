@@ -76,16 +76,17 @@ class InsightsAndExportTest {
 
         val nightStart = ZonedDateTime.of(2026, 12, 22, 23, 30, 0, 0, zone).toInstant().toEpochMilli()
         val nightEnd = ZonedDateTime.of(2026, 12, 23, 7, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val encodedSegments = "S:$nightStart-${nightStart + 7_200_000L};A:${nightStart + 7_200_000L}-${nightStart + 8_100_000L};S:${nightStart + 8_100_000L}-$nightEnd"
         val activeSessionId = database.sleepSessionDao().upsert(
             SleepSessionEntity(
                 startTime = nightStart,
                 endTime = nightEnd,
                 wakeDate = "2026-12-23",
-                durationMinutes = 450,
+                durationMinutes = 435,
                 confidenceScore = 84,
                 confidenceBreakdown = "Duration +35",
-                interruptionMinutes = 0,
-                interruptionCount = 0,
+                interruptionMinutes = 15,
+                interruptionCount = 1,
                 sessionType = SleepSessionType.PRIMARY_SLEEP.storageValue,
                 dataCompleteness = DataCompleteness.COMPLETE.storageValue,
                 detectionMethod = "SCREEN_INACTIVITY",
@@ -93,6 +94,7 @@ class InsightsAndExportTest {
                 batteryLevelEnd = 82,
                 zoneId = zone.id,
                 createdAt = nightEnd,
+                timelineSegments = encodedSegments,
             ),
         )
         database.dailyUsageDao().upsert(
@@ -143,6 +145,7 @@ class InsightsAndExportTest {
             assertEquals(5, repeatRestore.skippedDuplicatesOrDeleted)
 
             val restoredSession = targetDb.sleepSessionDao().observeAllActive().first().single()
+            assertEquals(encodedSegments, restoredSession.timelineSegments)
             targetSleepRepo.softDeleteSession(restoredSession.id)
             val tombstoneRestore = targetManager.restoreFromJson(backupJson).getOrThrow()
             assertEquals(0, tombstoneRestore.sleepSessionsRestored)

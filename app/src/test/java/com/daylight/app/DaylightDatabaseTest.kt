@@ -387,4 +387,105 @@ class DaylightDatabaseTest {
             dbFile.delete()
         }
     }
+
+    @Test
+    fun migration2To3_addsTimelineSegmentsColumnAndPreservesSessions() = runTest {
+        val dbName = "migration_2_3_${System.nanoTime()}.db"
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dbFile = context.getDatabasePath(dbName)
+        dbFile.parentFile?.mkdirs()
+
+        val rawSql = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        rawSql.execSQL(
+            """
+            CREATE TABLE `sleep_sessions` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `startTime` INTEGER NOT NULL,
+                `endTime` INTEGER NOT NULL,
+                `wakeDate` TEXT NOT NULL,
+                `durationMinutes` INTEGER NOT NULL,
+                `confidenceScore` INTEGER NOT NULL,
+                `confidenceBreakdown` TEXT NOT NULL,
+                `interruptionMinutes` INTEGER NOT NULL,
+                `interruptionCount` INTEGER NOT NULL,
+                `sessionType` TEXT NOT NULL,
+                `dataCompleteness` TEXT NOT NULL,
+                `detectionMethod` TEXT NOT NULL,
+                `batteryLevelStart` INTEGER,
+                `batteryLevelEnd` INTEGER,
+                `zoneId` TEXT NOT NULL,
+                `isManuallyEdited` INTEGER NOT NULL,
+                `isDeleted` INTEGER NOT NULL,
+                `deletedAt` INTEGER,
+                `createdAt` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        rawSql.execSQL("CREATE INDEX `index_sleep_sessions_wakeDate` ON `sleep_sessions` (`wakeDate`)")
+        rawSql.execSQL("CREATE INDEX `index_sleep_sessions_startTime_endTime` ON `sleep_sessions` (`startTime`, `endTime`)")
+        rawSql.execSQL("CREATE INDEX `index_sleep_sessions_isDeleted` ON `sleep_sessions` (`isDeleted`)")
+        rawSql.execSQL("CREATE TABLE `daily_usage` (`date` TEXT NOT NULL PRIMARY KEY, `screenOnMinutes` INTEGER NOT NULL, `firstInteraction` INTEGER, `lastInteraction` INTEGER, `sessionCount` INTEGER NOT NULL, `phoneFreeMinutes` INTEGER NOT NULL, `dataCompleteness` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL)")
+        rawSql.execSQL("CREATE TABLE `hourly_usage` (`date` TEXT NOT NULL, `hourOfDay` INTEGER NOT NULL, `screenOnMinutes` INTEGER NOT NULL, `unlockCount` INTEGER NOT NULL, PRIMARY KEY(`date`, `hourOfDay`))")
+        rawSql.execSQL("CREATE INDEX `index_hourly_usage_date` ON `hourly_usage` (`date`)")
+        rawSql.execSQL("CREATE TABLE `app_usage` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `packageName` TEXT NOT NULL, `foregroundMinutes` INTEGER NOT NULL)")
+        rawSql.execSQL("CREATE UNIQUE INDEX `index_app_usage_date_packageName` ON `app_usage` (`date`, `packageName`)")
+        rawSql.execSQL("CREATE INDEX `index_app_usage_packageName` ON `app_usage` (`packageName`)")
+        rawSql.execSQL("CREATE TABLE `screen_events` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, `eventType` TEXT NOT NULL, `source` TEXT NOT NULL)")
+        rawSql.execSQL("CREATE UNIQUE INDEX `index_screen_events_timestamp_eventType_source` ON `screen_events` (`timestamp`, `eventType`, `source`)")
+        rawSql.execSQL("CREATE INDEX `index_screen_events_timestamp` ON `screen_events` (`timestamp`)")
+        rawSql.execSQL("CREATE TABLE `battery_samples` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, `levelPercent` INTEGER NOT NULL, `isCharging` INTEGER, `source` TEXT NOT NULL)")
+        rawSql.execSQL("CREATE UNIQUE INDEX `index_battery_samples_timestamp` ON `battery_samples` (`timestamp`)")
+        rawSql.execSQL("CREATE TABLE `personal_notes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `sleepSessionId` INTEGER, `title` TEXT NOT NULL, `content` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, FOREIGN KEY(`sleepSessionId`) REFERENCES `sleep_sessions`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL)")
+        rawSql.execSQL("CREATE INDEX `index_personal_notes_date` ON `personal_notes` (`date`)")
+        rawSql.execSQL("CREATE INDEX `index_personal_notes_sleepSessionId` ON `personal_notes` (`sleepSessionId`)")
+        rawSql.execSQL("CREATE INDEX `index_personal_notes_updatedAt` ON `personal_notes` (`updatedAt`)")
+        rawSql.execSQL("CREATE TABLE `diagnostic_logs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, `workerName` TEXT NOT NULL, `status` TEXT NOT NULL, `eventsProcessed` INTEGER NOT NULL, `windowStart` INTEGER, `windowEnd` INTEGER, `errorMessage` TEXT, `durationMs` INTEGER NOT NULL)")
+        rawSql.execSQL("CREATE INDEX `index_diagnostic_logs_timestamp` ON `diagnostic_logs` (`timestamp`)")
+        rawSql.execSQL(
+            """
+            INSERT INTO `sleep_sessions`
+            (`startTime`, `endTime`, `wakeDate`, `durationMinutes`, `confidenceScore`, `confidenceBreakdown`,
+             `interruptionMinutes`, `interruptionCount`, `sessionType`, `dataCompleteness`, `detectionMethod`,
+             `batteryLevelStart`, `batteryLevelEnd`, `zoneId`, `isManuallyEdited`, `isDeleted`, `deletedAt`, `createdAt`)
+            VALUES (10000, 29800000, '2026-12-23', 480, 82, 'Duration', 0, 0, 'PRIMARY_SLEEP', 'COMPLETE', 'SCREEN_V1', 90, 82, 'Asia/Kolkata', 0, 0, NULL, 29800000)
+            """.trimIndent(),
+        )
+        rawSql.version = 2
+        rawSql.close()
+
+        val migratedDb = Room.databaseBuilder(context, DaylightDatabase::class.java, dbName)
+            .addMigrations(*com.daylight.app.core.database.DatabaseMigrations.ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val sessions = migratedDb.sleepSessionDao().observeAllActive().first()
+            assertEquals(1, sessions.size)
+            assertEquals("", sessions.first().timelineSegments)
+
+            migratedDb.sleepSessionDao().upsert(
+                SleepSessionEntity(
+                    startTime = 100_000L,
+                    endTime = 20_000_000L,
+                    wakeDate = "2026-12-24",
+                    durationMinutes = 300,
+                    confidenceScore = 76,
+                    confidenceBreakdown = "Duration",
+                    interruptionMinutes = 20,
+                    interruptionCount = 1,
+                    sessionType = SleepSessionType.PRIMARY_SLEEP.storageValue,
+                    dataCompleteness = DataCompleteness.COMPLETE.storageValue,
+                    detectionMethod = "SCREEN_INACTIVITY_V2",
+                    zoneId = "Asia/Kolkata",
+                    createdAt = 20_000_000L,
+                    timelineSegments = "S:100000-5000000;A:5000000-6200000;S:6200000-20000000",
+                ),
+            )
+            val all = migratedDb.sleepSessionDao().observeAllActive().first()
+            assertEquals(2, all.size)
+            assertTrue(all.any { it.timelineSegments.contains("A:5000000-6200000") })
+        } finally {
+            migratedDb.close()
+            dbFile.delete()
+        }
+    }
 }

@@ -1,9 +1,9 @@
 # OnePlus Nord 4 — Physical Device Validation Checklist (Pending Manual Execution)
 
-> **Status:** **PENDING** — No physical OnePlus Nord 4 was connected to the build VM (`adb devices` empty). Complete these checks directly on your device after installing `Daylight-v1.0.7-release.apk`.
+> **Status:** **PENDING** — No physical OnePlus Nord 4 was connected to the build VM (`adb devices` empty). Complete these checks directly on your device after installing `Daylight-v1.0.8-release.apk`.
 
 ## 1. Installation & Permissions (OxygenOS 14 / 15)
-- [ ] Install `Daylight-v1.0.7-release.apk` (`versionName 1.0.7`, `versionCode 10`) on OnePlus Nord 4 (verified clean in-place upgrade over v1.0.6 via matching signing certificate).
+- [ ] Install `Daylight-v1.0.8-release.apk` (`versionName 1.0.8`, `versionCode 11`) on OnePlus Nord 4 (verified clean in-place upgrade over v1.0.7 via matching signing certificate).
 - [ ] Optionally run `./gradlew connectedDebugAndroidTest` via USB ADB to execute `DaylightDeviceInstrumentationTest` (`Room` + `WorkManager` + hardware `PdfDocument`) directly on device.
 - [ ] Verify onboarding Steps 1–5 render cleanly in **Cloud Mist** default theme and Material You monochrome adaptive launcher icon renders cleanly.
 - [ ] Grant **Usage Access**; verify the "Toggle greyed out -> App Info -> Allow restricted settings" guide works if sideload restriction appears.
@@ -17,6 +17,7 @@
 ## 3. Core Functionality, Accessibility & OxygenOS Quirks
 - [ ] Check today's screen-on minutes and app list match observed habits reasonably (while keeping foreground app sums independent of total screen-on time).
 - [ ] Open Daylight before sleeping and again after waking; confirm `Sleep window details` reports overnight battery percentage used (`start% → end% (X% used)`).
+- [ ] Verify waking at night to use the phone splits net sleep cleanly (subtracting awake minutes) and displays each `Estimated sleep` / `Phone used` phase inside **Night timeline**.
 - [ ] Verify Always-On Display / Lift-to-Wake / notification peeks do not fracture overnight sleep windows falsely.
 - [ ] Verify date transitions across `00:00` midnight refresh Home, Sleep, Usage, and Insights cleanly upon returning to the app.
 - [ ] Optionally test **TalkBack** traversal over the Sleep and Usage charts (`HourlyUsageBarChart`, `DailyTrendBarChart`, `SleepDurationBarChart`).

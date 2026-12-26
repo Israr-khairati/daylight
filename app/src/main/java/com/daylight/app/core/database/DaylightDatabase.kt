@@ -30,7 +30,7 @@ import com.daylight.app.data.entities.SleepSessionEntity
         PersonalNoteEntity::class,
         DiagnosticLogEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class DaylightDatabase : RoomDatabase() {

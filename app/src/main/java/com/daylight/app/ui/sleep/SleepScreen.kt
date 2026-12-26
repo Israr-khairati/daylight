@@ -45,6 +45,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.daylight.app.R
 import com.daylight.app.core.utilities.DaylightFormatters
 import com.daylight.app.domain.sleep.SleepSessionType
+import com.daylight.app.domain.sleep.SleepTimelineCodec
 import com.daylight.app.ui.components.CircularGaugeRing
 import com.daylight.app.ui.components.ConfidenceBadge
 import com.daylight.app.ui.components.DaylightCard
@@ -70,7 +72,10 @@ import com.daylight.app.ui.components.DaylightVirtualizedGroupRow
 import com.daylight.app.ui.components.EmptyStateCard
 import com.daylight.app.ui.components.SleepDurationBarChart
 import com.daylight.app.ui.components.SleepTimelineIndicator
+import com.daylight.app.ui.components.SleepTimelineLegend
+import com.daylight.app.ui.components.SleepTimelineList
 import com.daylight.app.ui.theme.LocalDaylightColors
+import java.time.ZoneId
 import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -199,9 +204,13 @@ fun SleepScreen(
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))
+                        val latestSegments = remember(latest.timelineSegments) {
+                            SleepTimelineCodec.decode(latest.timelineSegments)
+                        }
                         SleepTimelineIndicator(
                             totalMinutes = latest.durationMinutes,
                             interruptionMinutes = latest.interruptionMinutes,
+                            segments = latestSegments,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         FlowRow(
@@ -228,10 +237,10 @@ fun SleepScreen(
                             Text(
                                 text = if (latest.interruptionCount > 0) {
                                     pluralStringResource(
-                                        R.plurals.sleep_brief_wake,
+                                        R.plurals.sleep_wakes_summary,
                                         latest.interruptionCount,
                                         latest.interruptionCount,
-                                        latest.interruptionMinutes,
+                                        DaylightFormatters.formatDuration(latest.interruptionMinutes),
                                     )
                                 } else {
                                     stringResource(R.string.sleep_uninterrupted)
@@ -239,10 +248,11 @@ fun SleepScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                             )
+                            val spanMinutes = ((latest.endTime - latest.startTime).coerceAtLeast(0L) / 60_000L).toInt()
                             DaylightFormatters.formatSleepBatterySummary(
                                 latest.batteryLevelStart,
                                 latest.batteryLevelEnd,
-                                latest.durationMinutes,
+                                spanMinutes.coerceAtLeast(latest.durationMinutes),
                             )?.compactBadgeText?.let { batteryLabel ->
                                 Text(
                                     text = batteryLabel,
@@ -402,9 +412,13 @@ fun SleepScreen(
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
+                                val rowSegments = remember(session.timelineSegments) {
+                                    SleepTimelineCodec.decode(session.timelineSegments)
+                                }
                                 SleepTimelineIndicator(
                                     totalMinutes = session.durationMinutes,
                                     interruptionMinutes = session.interruptionMinutes,
+                                    segments = rowSegments,
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
@@ -472,6 +486,9 @@ fun SleepDetailsScreen(
                         )
                     }
                 } else {
+                    val sessionZone = runCatching { ZoneId.of(session.zoneId) }
+                        .getOrDefault(ZoneId.systemDefault())
+                    val totalSpanMinutes = ((session.endTime - session.startTime).coerceAtLeast(0L) / 60_000L).toInt()
                     item {
                         DaylightHeroCard(accentColor = colors.sleepAccent) {
                             Text(
@@ -487,17 +504,65 @@ fun SleepDetailsScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "${DaylightFormatters.formatTimestamp(session.startTime)} – ${DaylightFormatters.formatTimestamp(session.endTime)}",
+                                text = "${DaylightFormatters.formatTimestamp(session.startTime, sessionZone)} – ${DaylightFormatters.formatTimestamp(session.endTime, sessionZone)}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textSecondary,
                             )
+                            if (session.interruptionMinutes > 0) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(
+                                        R.string.sleep_window_span_summary,
+                                        DaylightFormatters.formatDuration(totalSpanMinutes),
+                                        DaylightFormatters.formatDuration(session.interruptionMinutes),
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                )
+                            }
                             Spacer(modifier = Modifier.height(12.dp))
                             SleepTimelineIndicator(
                                 totalMinutes = session.durationMinutes,
                                 interruptionMinutes = session.interruptionMinutes,
+                                segments = uiState.timelineSegments,
+                                barHeight = 10.dp,
                             )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = DaylightFormatters.formatTimeOnly(session.startTime, sessionZone),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.textMuted,
+                                )
+                                Text(
+                                    text = DaylightFormatters.formatTimeOnly(session.endTime, sessionZone),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.textMuted,
+                                )
+                            }
                             Spacer(modifier = Modifier.height(12.dp))
                             ConfidenceBadge(score = session.confidenceScore)
+                        }
+                    }
+
+                    if (uiState.timelineSegments.isNotEmpty()) {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                DaylightSectionHeader(title = stringResource(R.string.sleep_timeline_title))
+                                DaylightCard {
+                                    SleepTimelineLegend()
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    DaylightDivider()
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    SleepTimelineList(
+                                        segments = uiState.timelineSegments,
+                                        zoneId = sessionZone,
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -507,7 +572,7 @@ fun SleepDetailsScreen(
                                 label = stringResource(R.string.sleep_interruptions),
                                 supportingText = stringResource(
                                     R.string.sleep_interruptions_total,
-                                    session.interruptionMinutes,
+                                    DaylightFormatters.formatDuration(session.interruptionMinutes),
                                 ),
                                 value = "${session.interruptionCount}",
                             )
@@ -520,7 +585,7 @@ fun SleepDetailsScreen(
                             DaylightFormatters.formatSleepBatterySummary(
                                 startPercent = session.batteryLevelStart,
                                 endPercent = session.batteryLevelEnd,
-                                durationMinutes = session.durationMinutes,
+                                durationMinutes = totalSpanMinutes.coerceAtLeast(session.durationMinutes),
                             )?.let { battery ->
                                 DaylightDivider()
                                 DaylightKeyValueRow(

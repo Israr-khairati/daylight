@@ -57,25 +57,28 @@ class SleepSyncEngine @Inject constructor(
                     continue
                 }
 
-                val overlapping = sleepSessionDao.getOverlappingIncludingDeleted(
+                val overlappingActive = sleepSessionDao.getOverlappingIncludingDeleted(
                     rangeStart = candidate.startTime,
                     rangeEnd = candidate.endTime,
-                ).filter { !it.isDeleted }
-
-                val matchingExisting = overlapping.firstOrNull { existing ->
+                ).filter { existing ->
+                    if (existing.isDeleted) return@filter false
                     val overlapStart = max(candidate.startTime, existing.startTime)
                     val overlapEnd = min(candidate.endTime, existing.endTime)
                     val overlap = (overlapEnd - overlapStart).coerceAtLeast(0L)
-                    val maxLen = max(
-                        candidate.endTime - candidate.startTime,
-                        existing.endTime - existing.startTime,
-                    ).coerceAtLeast(1L)
-                    overlap.toDouble() / maxLen.toDouble() >= 0.60
+                    val candidateLen = (candidate.endTime - candidate.startTime).coerceAtLeast(1L)
+                    val existingLen = (existing.endTime - existing.startTime).coerceAtLeast(1L)
+                    val ratioCandidate = overlap.toDouble() / candidateLen.toDouble()
+                    val ratioExisting = overlap.toDouble() / existingLen.toDouble()
+                    ratioCandidate >= 0.50 || ratioExisting >= 0.50
                 }
 
-                if (matchingExisting?.isManuallyEdited == true) {
+                if (overlappingActive.any { it.isManuallyEdited }) {
                     continue
                 }
+
+                val matchingExisting = overlappingActive.firstOrNull {
+                    it.sessionType == SleepSessionType.PRIMARY_SLEEP.storageValue
+                } ?: overlappingActive.maxByOrNull { it.durationMinutes }
 
                 val startSample = batterySampleDao.getNearestAtOrBefore(
                     targetTime = candidate.startTime,
@@ -85,7 +88,10 @@ class SleepSyncEngine @Inject constructor(
                     maxTime = candidate.startTime + START_BATTERY_LOOKAHEAD_MS,
                 )?.takeIf { it.timestamp < candidate.endTime - START_BATTERY_LOOKBACK_MS }
 
-                val batteryStart = matchingExisting?.batteryLevelStart ?: startSample?.levelPercent
+                val earliestExistingBatteryStart = overlappingActive
+                    .minByOrNull { it.startTime }
+                    ?.batteryLevelStart
+                val batteryStart = startSample?.levelPercent ?: earliestExistingBatteryStart
 
                 val endSample = batterySampleDao.getNearestWithinWindow(
                     targetTime = candidate.endTime,
@@ -93,8 +99,11 @@ class SleepSyncEngine @Inject constructor(
                     maxTime = candidate.endTime + RECENT_BATTERY_OBSERVATION_MS,
                 )
                 val isFreshWake = abs(now - candidate.endTime) <= RECENT_BATTERY_OBSERVATION_MS
-                val batteryEnd = matchingExisting?.batteryLevelEnd
-                    ?: endSample?.levelPercent
+                val latestExistingBatteryEnd = overlappingActive
+                    .maxByOrNull { it.endTime }
+                    ?.batteryLevelEnd
+                val batteryEnd = endSample?.levelPercent
+                    ?: latestExistingBatteryEnd
                     ?: if (isFreshWake) currentBattery else null
 
                 val entity = SleepSessionEntity(
@@ -117,9 +126,20 @@ class SleepSyncEngine @Inject constructor(
                     isDeleted = false,
                     deletedAt = null,
                     createdAt = matchingExisting?.createdAt ?: now,
+                    timelineSegments = SleepTimelineCodec.encode(candidate.segments),
                 )
 
-                sleepSessionDao.upsert(entity)
+                val savedId = sleepSessionDao.upsert(entity)
+                val supersededIds = overlappingActive.mapNotNull { row ->
+                    row.id.takeIf { it > 0L && it != savedId }
+                }
+                if (supersededIds.isNotEmpty()) {
+                    database.personalNoteDao().reassignSleepSession(
+                        fromSessionIds = supersededIds,
+                        targetSessionId = savedId,
+                    )
+                    sleepSessionDao.deleteByIds(supersededIds)
+                }
                 savedCount++
             }
         }

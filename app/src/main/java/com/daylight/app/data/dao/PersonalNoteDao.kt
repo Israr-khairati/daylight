@@ -37,6 +37,9 @@ interface PersonalNoteDao {
     @Query("SELECT COUNT(*) FROM personal_notes")
     fun observeCount(): Flow<Int>
 
+    @Query("UPDATE personal_notes SET sleepSessionId = :targetSessionId WHERE sleepSessionId IN (:fromSessionIds)")
+    suspend fun reassignSleepSession(fromSessionIds: List<Long>, targetSessionId: Long)
+
     @Query("DELETE FROM personal_notes")
     suspend fun deleteAll()
 }

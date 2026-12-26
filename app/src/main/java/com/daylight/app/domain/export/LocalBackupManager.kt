@@ -16,6 +16,7 @@ import com.daylight.app.data.entities.HourlyUsageEntity
 import com.daylight.app.data.entities.PersonalNoteEntity
 import com.daylight.app.data.entities.SleepSessionEntity
 import com.daylight.app.data.repository.SleepRepository
+import com.daylight.app.domain.sleep.SleepTimelineCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -133,6 +134,9 @@ class LocalBackupManager @Inject constructor(
                                 put("zoneId", session.zoneId)
                                 put("isManuallyEdited", session.isManuallyEdited)
                                 put("createdAt", session.createdAt)
+                                if (session.timelineSegments.isNotEmpty()) {
+                                    put("timelineSegments", session.timelineSegments)
+                                }
                             },
                         )
                     }
@@ -461,6 +465,8 @@ class LocalBackupManager @Inject constructor(
         val batteryEnd = if (obj.isNull("batteryLevelEnd")) null else obj.optInt("batteryLevelEnd", -1).takeIf { it in 0..100 }
         val zoneId = parseValidZoneId(obj.optString("zoneId", ""))
         val createdAt = obj.optLong("createdAt", startTime).coerceAtLeast(1L)
+        val rawSegments = if (obj.isNull("timelineSegments")) "" else obj.optString("timelineSegments", "")
+        val timelineSegments = SleepTimelineCodec.encode(SleepTimelineCodec.decode(rawSegments))
 
         return ParsedSleepSession(
             originalId = originalId,
@@ -484,6 +490,7 @@ class LocalBackupManager @Inject constructor(
                 isDeleted = false,
                 deletedAt = null,
                 createdAt = createdAt,
+                timelineSegments = timelineSegments,
             ),
         )
     }

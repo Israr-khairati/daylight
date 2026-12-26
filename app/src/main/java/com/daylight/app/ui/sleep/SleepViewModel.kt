@@ -12,13 +12,20 @@ import com.daylight.app.data.repository.PersonalNoteRepository
 import com.daylight.app.data.repository.SleepRepository
 import com.daylight.app.domain.insights.InsightsEngine
 import com.daylight.app.domain.insights.SleepStatsSummary
+import com.daylight.app.data.dao.ScreenEventDao
 import com.daylight.app.domain.sleep.SleepSessionType
+import com.daylight.app.domain.sleep.SleepTimelineCodec
+import com.daylight.app.domain.sleep.SleepTimelineSegment
 import com.daylight.app.ui.navigation.DaylightRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -82,27 +89,61 @@ class SleepViewModel @Inject constructor(
 
 data class SleepDetailsUiState(
     val session: SleepSessionEntity? = null,
+    val timelineSegments: List<SleepTimelineSegment> = emptyList(),
     val linkedNotes: List<PersonalNoteEntity> = emptyList(),
     val noteDraft: String = "",
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SleepDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val sleepRepository: SleepRepository,
     private val personalNoteRepository: PersonalNoteRepository,
+    private val screenEventDao: ScreenEventDao,
 ) : ViewModel() {
 
     private val sessionId: Long = savedStateHandle.get<Long>(DaylightRoutes.SLEEP_DETAILS_ARG) ?: -1L
     private val noteDraftFlow = MutableStateFlow("")
 
+    private val sessionFlow = sleepRepository.observeSessionById(sessionId)
+
+    private val timelineFlow: Flow<List<SleepTimelineSegment>> = sessionFlow.flatMapLatest { session ->
+        flow {
+            if (session == null) {
+                emit(emptyList())
+            } else {
+                val persisted = SleepTimelineCodec.decode(session.timelineSegments)
+                if (persisted.isNotEmpty()) {
+                    emit(persisted)
+                } else {
+                    val events = runCatching {
+                        screenEventDao.getBetween(
+                            startTimestamp = session.startTime - 60_000L,
+                            endTimestamp = session.endTime + 60_000L,
+                        )
+                    }.getOrDefault(emptyList())
+                    emit(
+                        SleepTimelineCodec.reconstructFromEvents(
+                            events = events,
+                            sessionStart = session.startTime,
+                            sessionEnd = session.endTime,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
     val uiState: StateFlow<SleepDetailsUiState> = combine(
-        sleepRepository.observeSessionById(sessionId),
+        sessionFlow,
+        timelineFlow,
         personalNoteRepository.observeNotesForSleepSession(sessionId),
         noteDraftFlow,
-    ) { session, notes, draft ->
+    ) { session, timeline, notes, draft ->
         SleepDetailsUiState(
             session = session,
+            timelineSegments = timeline,
             linkedNotes = notes,
             noteDraft = draft,
         )

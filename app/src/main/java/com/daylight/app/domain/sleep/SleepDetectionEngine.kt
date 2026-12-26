@@ -24,12 +24,17 @@ data class DetectedSleepCandidate(
     val dataCompleteness: DataCompleteness,
     val detectionMethod: String,
     val zoneId: String,
+    val segments: List<SleepTimelineSegment> = emptyList(),
 )
 
 /**
  * Pure Kotlin deterministic sleep window estimation engine based on phone inactivity.
  * Never claims confirmed or medical sleep; treats power-off / battery depletion gaps
  * and missing events conservatively as incomplete/non-sleep.
+ *
+ * Calculates net estimated sleep duration by excluding awake phone-usage periods,
+ * consolidates overnight sleep split by mid-night phone usage, and preserves full
+ * chronological SLEEP / AWAKE_PHONE timeline segments.
  */
 class SleepDetectionEngine(
     private val config: SleepDetectionConfig = SleepDetectionConfig(),
@@ -50,11 +55,25 @@ class SleepDetectionEngine(
     private data class MergedCandidate(
         val startTime: Long,
         val endTime: Long,
-        val interruptionMinutes: Int,
+        val startSegIdx: Int,
+        val endSegIdx: Int,
+        val interruptionMs: Long,
         val interruptionCount: Int,
         val completeness: DataCompleteness,
         val hadKeyguardLockEvidence: Boolean,
-    )
+        val endsAtPowerGap: Boolean,
+        val startsAfterPowerGap: Boolean,
+        val segments: List<SleepTimelineSegment>,
+    ) {
+        val totalSpanMinutes: Int
+            get() = ((endTime - startTime).coerceAtLeast(0L) / 60_000L).toInt()
+
+        val interruptionMinutes: Int
+            get() = (interruptionMs.coerceAtLeast(0L) / 60_000L).toInt()
+
+        val netSleepMinutes: Int
+            get() = (((endTime - startTime) - interruptionMs).coerceAtLeast(0L) / 60_000L).toInt()
+    }
 
     fun detectSleepWindows(
         screenEvents: List<ScreenEventEntity>,
@@ -80,10 +99,18 @@ class SleepDetectionEngine(
         val nonInteractiveBlocks = segments.filter { !it.isInteractive }
         if (nonInteractiveBlocks.isEmpty()) return emptyList()
 
-        val candidates = mergeCandidates(
+        val rawBouts = mergeCandidates(
             allSegments = segments,
             deviceSupportsKeyguardEvents = deviceSupportsKeyguardEvents,
         )
+        val candidates = consolidateOvernightSplitBouts(
+            bouts = rawBouts,
+            allSegments = segments,
+            zoneId = zoneId,
+        ).filter { candidate ->
+            candidate.netSleepMinutes >= config.minCandidateMinutes &&
+                candidate.totalSpanMinutes <= config.maxCandidateMinutes
+        }
 
         if (candidates.isEmpty()) return emptyList()
 
@@ -104,8 +131,7 @@ class SleepDetectionEngine(
                     isOvernightOverlap(c.startTime, c.endTime, zoneId) != OvernightOverlap.NONE
                 }
                 val best = nocturnal.maxByOrNull { (c, _) ->
-                    val netSleep = (c.endTime - c.startTime) - c.interruptionMinutes * 60_000L
-                    netSleep
+                    c.netSleepMinutes
                 }
                 if (best != null) {
                     primaryKeys += best.first.startTime to best.first.endTime
@@ -114,8 +140,8 @@ class SleepDetectionEngine(
 
         val results = mutableListOf<DetectedSleepCandidate>()
         for ((candidate, wakeDate) in candidatesWithDate) {
-            val totalMinutes = ((candidate.endTime - candidate.startTime) / 60_000L).toInt()
-            if (totalMinutes !in config.minCandidateMinutes..config.maxCandidateMinutes) continue
+            val netSleepMinutes = candidate.netSleepMinutes
+            if (netSleepMinutes < config.minCandidateMinutes) continue
 
             val type = if ((candidate.startTime to candidate.endTime) in primaryKeys) {
                 SleepSessionType.PRIMARY_SLEEP
@@ -132,7 +158,7 @@ class SleepDetectionEngine(
 
             val scoreResult = computeConfidenceScore(
                 candidate = candidate,
-                totalMinutes = totalMinutes,
+                netSleepMinutes = netSleepMinutes,
                 sessionType = type,
                 priorPrimarySessions = priorPrimary,
                 zoneId = zoneId,
@@ -142,15 +168,16 @@ class SleepDetectionEngine(
                 startTime = candidate.startTime,
                 endTime = candidate.endTime,
                 wakeDate = wakeDate,
-                durationMinutes = totalMinutes,
+                durationMinutes = netSleepMinutes,
                 interruptionMinutes = candidate.interruptionMinutes,
                 interruptionCount = candidate.interruptionCount,
                 sessionType = type,
                 confidenceScore = scoreResult.first,
                 confidenceBreakdown = scoreResult.second,
                 dataCompleteness = candidate.completeness,
-                detectionMethod = "SCREEN_INACTIVITY_V1",
+                detectionMethod = "SCREEN_INACTIVITY_V2",
                 zoneId = zoneId.id,
+                segments = SleepTimelineCodec.coalesce(candidate.segments),
             )
         }
 
@@ -303,6 +330,15 @@ class SleepDetectionEngine(
                 else -> DataCompleteness.COMPLETE
             }
             var hadKeyguardEvidence = first.hadKeyguardLock
+            var endsAtPowerGap = first.endsAtPowerGap
+            val startsAfterPowerGap = first.startsAfterPowerGap
+            val candidateSegments = mutableListOf(
+                SleepTimelineSegment(
+                    startTime = first.startTime,
+                    endTime = first.endTime,
+                    type = SleepSegmentType.SLEEP,
+                ),
+            )
 
             var cursor = i
             while (cursor + 2 < allSegments.size) {
@@ -326,18 +362,32 @@ class SleepDetectionEngine(
                 val maxCumulativeBudgetMs = config.cumulativeInterruptionBudgetMinutes * 60_000L
 
                 if (isEvidenceBasedTransientWake) {
-                    // Transient passive wake supported by keyguard evidence: merge without consuming interruption budget
+                    // Transient passive wake supported by keyguard evidence: merge cleanly without counting as wake
+                    val lastIdx = candidateSegments.lastIndex
+                    candidateSegments[lastIdx] = candidateSegments[lastIdx].copy(endTime = nextInactive.endTime)
                     windowEnd = nextInactive.endTime
+                    endsAtPowerGap = nextInactive.endsAtPowerGap
                     if (nextInactive.endsAtPowerGap) completeness = DataCompleteness.INTERRUPTED
                     hadKeyguardEvidence = hadKeyguardEvidence || nextInactive.hadKeyguardLock
                     cursor += 2
                 } else if (gapMs <= maxSingleInterruptionMs &&
                     totalInterruptionMs + gapMs <= maxCumulativeBudgetMs
                 ) {
-                    // Short interruption within budget: preserve interruption counts cleanly
+                    // Short interruption within budget: preserve exact awake segment cleanly
+                    candidateSegments += SleepTimelineSegment(
+                        startTime = activeGap.startTime,
+                        endTime = activeGap.endTime,
+                        type = SleepSegmentType.AWAKE_PHONE,
+                    )
+                    candidateSegments += SleepTimelineSegment(
+                        startTime = nextInactive.startTime,
+                        endTime = nextInactive.endTime,
+                        type = SleepSegmentType.SLEEP,
+                    )
                     totalInterruptionMs += gapMs
                     interruptionCount += 1
                     windowEnd = nextInactive.endTime
+                    endsAtPowerGap = nextInactive.endsAtPowerGap
                     if (nextInactive.endsAtPowerGap) completeness = DataCompleteness.INTERRUPTED
                     hadKeyguardEvidence = hadKeyguardEvidence || nextInactive.hadKeyguardLock
                     cursor += 2
@@ -348,23 +398,130 @@ class SleepDetectionEngine(
 
             val totalWindowMinutes = ((windowEnd - windowStart) / 60_000L).toInt()
             val netInactiveMinutes = (((windowEnd - windowStart) - totalInterruptionMs) / 60_000L).toInt()
+            val minBoutRetention = minOf(config.minSplitBoutMinutes, config.minCandidateMinutes)
 
-            if (totalWindowMinutes in config.minCandidateMinutes..config.maxCandidateMinutes &&
-                netInactiveMinutes >= config.minCandidateMinutes
+            if (totalWindowMinutes <= config.maxCandidateMinutes &&
+                netInactiveMinutes >= minBoutRetention
             ) {
                 result += MergedCandidate(
                     startTime = windowStart,
                     endTime = windowEnd,
-                    interruptionMinutes = (totalInterruptionMs / 60_000L).toInt(),
+                    startSegIdx = i,
+                    endSegIdx = cursor,
+                    interruptionMs = totalInterruptionMs,
                     interruptionCount = interruptionCount,
                     completeness = completeness,
                     hadKeyguardLockEvidence = hadKeyguardEvidence,
+                    endsAtPowerGap = endsAtPowerGap,
+                    startsAfterPowerGap = startsAfterPowerGap,
+                    segments = candidateSegments,
                 )
             }
 
             i = cursor + 1
         }
         return result
+    }
+
+    /**
+     * Bridges nocturnal sleep bouts separated by an extended middle-of-night phone session
+     * (e.g., sleeping 2.5h -> using phone 25m -> sleeping 4.5h) so users see their true total
+     * net sleep duration and chronological night timeline rather than a dropped chunk or false nap.
+     */
+    private fun consolidateOvernightSplitBouts(
+        bouts: List<MergedCandidate>,
+        allSegments: List<ScreenSegment>,
+        zoneId: ZoneId,
+    ): List<MergedCandidate> {
+        if (bouts.size <= 1) return bouts
+        val consolidated = mutableListOf<MergedCandidate>()
+        var current = bouts.first()
+
+        for (idx in 1 until bouts.size) {
+            val next = bouts[idx]
+            if (canConsolidateOvernight(current, next, allSegments, zoneId)) {
+                val gapMs = next.startTime - current.endTime
+                val mergedSegments = current.segments +
+                    SleepTimelineSegment(
+                        startTime = current.endTime,
+                        endTime = next.startTime,
+                        type = SleepSegmentType.AWAKE_PHONE,
+                    ) +
+                    next.segments
+                val combinedCompleteness = when {
+                    current.completeness == DataCompleteness.INTERRUPTED ||
+                        next.completeness == DataCompleteness.INTERRUPTED -> DataCompleteness.INTERRUPTED
+                    current.completeness == DataCompleteness.PARTIAL ||
+                        next.completeness == DataCompleteness.PARTIAL -> DataCompleteness.PARTIAL
+                    else -> DataCompleteness.COMPLETE
+                }
+                current = MergedCandidate(
+                    startTime = current.startTime,
+                    endTime = next.endTime,
+                    startSegIdx = current.startSegIdx,
+                    endSegIdx = next.endSegIdx,
+                    interruptionMs = current.interruptionMs + gapMs + next.interruptionMs,
+                    interruptionCount = current.interruptionCount + 1 + next.interruptionCount,
+                    completeness = combinedCompleteness,
+                    hadKeyguardLockEvidence = current.hadKeyguardLockEvidence || next.hadKeyguardLockEvidence,
+                    endsAtPowerGap = next.endsAtPowerGap,
+                    startsAfterPowerGap = current.startsAfterPowerGap,
+                    segments = mergedSegments,
+                )
+            } else {
+                consolidated += current
+                current = next
+            }
+        }
+        consolidated += current
+        return consolidated
+    }
+
+    private fun canConsolidateOvernight(
+        prev: MergedCandidate,
+        next: MergedCandidate,
+        allSegments: List<ScreenSegment>,
+        zoneId: ZoneId,
+    ): Boolean {
+        if (prev.endsAtPowerGap || next.startsAfterPowerGap) return false
+
+        val gapMs = next.startTime - prev.endTime
+        val gapMinutes = (gapMs / 60_000L).toInt()
+        // Brief wakes <= shortInterruptionMaxMinutes are already bound by Stage 1's 10m budget
+        if (gapMs <= 0L || gapMinutes <= config.shortInterruptionMaxMinutes) return false
+
+        val fromIdx = (prev.endSegIdx + 1).coerceAtMost(allSegments.size)
+        val toIdx = next.startSegIdx.coerceIn(fromIdx, allSegments.size)
+        val gapSegments = allSegments.subList(fromIdx, toIdx)
+        if (gapSegments.isEmpty() || gapSegments.none { it.isInteractive }) return false
+        if (gapSegments.any { it.endsAtPowerGap || it.startsAfterPowerGap }) return false
+        if (gapSegments.any { !it.isInteractive && ((it.endTime - it.startTime) / 60_000L) >= config.minSplitBoutMinutes }) {
+            return false
+        }
+
+        val combinedSpanMinutes = ((next.endTime - prev.startTime) / 60_000L).toInt()
+        if (combinedSpanMinutes > config.maxCandidateMinutes) return false
+
+        val combinedWakeMinutes = ((prev.interruptionMs + gapMs + next.interruptionMs) / 60_000L).toInt()
+        if (combinedWakeMinutes > config.maxOvernightWakeBudgetMinutes) return false
+
+        if (isOvernightOverlap(prev.startTime, prev.endTime, zoneId) == OvernightOverlap.NONE ||
+            isOvernightOverlap(next.startTime, next.endTime, zoneId) == OvernightOverlap.NONE ||
+            isOvernightOverlap(prev.startTime, next.endTime, zoneId) != OvernightOverlap.FULL
+        ) {
+            return false
+        }
+
+        val prevNet = prev.netSleepMinutes
+        val nextNet = next.netSleepMinutes
+        if (prevNet < config.minSplitBoutMinutes || nextNet < config.minSplitBoutMinutes) return false
+
+        val allowedGap = if (prevNet >= config.minCandidateMinutes && nextNet >= config.minCandidateMinutes) {
+            config.extendedNightWakeMaxMinutes
+        } else {
+            config.midNightWakeMaxMinutes
+        }
+        return gapMinutes <= allowedGap
     }
 
     private enum class OvernightOverlap { FULL, PARTIAL, NONE }
@@ -391,7 +548,7 @@ class SleepDetectionEngine(
 
     private fun computeConfidenceScore(
         candidate: MergedCandidate,
-        totalMinutes: Int,
+        netSleepMinutes: Int,
         sessionType: SleepSessionType,
         priorPrimarySessions: List<SleepSessionEntity>,
         zoneId: ZoneId,
@@ -399,12 +556,13 @@ class SleepDetectionEngine(
         val breakdown = mutableListOf<String>()
 
         // 1. Long inactivity period (max 35)
-        val baseDurationScore = when (totalMinutes) {
+        val baseDurationScore = when (netSleepMinutes) {
             in 360..600 -> 35
             in 270..359, in 601..720 -> 28
             else -> 18
         }
-        val interruptionPenalty = (candidate.interruptionCount * 3).coerceAtMost(8)
+        val interruptionPenalty = (candidate.interruptionCount * 3 + candidate.interruptionMinutes / 20)
+            .coerceAtMost(10)
         val durationScore = (baseDurationScore - interruptionPenalty).coerceAtLeast(0)
         breakdown += "Inactivity duration: $durationScore/35"
 
@@ -459,6 +617,13 @@ class SleepDetectionEngine(
 
         val explanation = buildString {
             append("Estimated sleep window based on phone activity (not medical sleep). ")
+            if (candidate.interruptionMinutes > 0) {
+                append(
+                    "Net sleep ${com.daylight.app.core.utilities.DaylightFormatters.formatDuration(netSleepMinutes)} " +
+                        "across ${com.daylight.app.core.utilities.DaylightFormatters.formatDuration(candidate.totalSpanMinutes)} " +
+                        "window (excludes ${candidate.interruptionMinutes}m phone activity). ",
+                )
+            }
             append(breakdown.joinToString(" • "))
             if (candidate.completeness != DataCompleteness.COMPLETE) {
                 append(" • Data completeness: ${candidate.completeness.storageValue}")
