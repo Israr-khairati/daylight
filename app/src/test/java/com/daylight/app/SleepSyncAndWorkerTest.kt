@@ -351,6 +351,7 @@ class SleepSyncAndWorkerTest {
         val (coordinator, prefs, _) = createCoordinator(context) {
             UsageEventsQueryResult.PermissionDenied
         }
+        prefs.setBackgroundSyncEnabled(true)
 
         val testFactory = object : WorkerFactory() {
             override fun createWorker(
@@ -368,13 +369,15 @@ class SleepSyncAndWorkerTest {
         WorkManagerTestInitHelper.initializeTestWorkManager(
             context,
             Configuration.Builder()
+                .setExecutor(androidx.work.testing.SynchronousExecutor())
                 .setWorkerFactory(testFactory)
                 .build(),
         )
         val scheduler = DaylightWorkScheduler(context)
         scheduler.ensurePeriodicSyncScheduled()?.result?.get()
 
-        val activeInfos = WorkManager.getInstance(context)
+        val workManager = WorkManager.getInstance(context)
+        val activeInfos = workManager
             .getWorkInfosForUniqueWork(BackgroundSyncStatusProvider.UNIQUE_RECONCILIATION_WORK)
             .get()
         assertEquals(1, activeInfos.size)
@@ -385,9 +388,29 @@ class SleepSyncAndWorkerTest {
                 initialState == WorkInfo.State.RUNNING,
         )
 
+        // If PeriodicWork fired its first cycle immediately under SynchronousExecutor,
+        // wait for that cycle to finish before cancelling and tearing down Room.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            kotlinx.coroutines.withTimeout(5_000L) {
+                while (true) {
+                    val state = workManager
+                        .getWorkInfosForUniqueWork(BackgroundSyncStatusProvider.UNIQUE_RECONCILIATION_WORK)
+                        .get()
+                        .firstOrNull()
+                        ?.state
+                    if (state != WorkInfo.State.RUNNING) break
+                    kotlinx.coroutines.delay(10L)
+                }
+            }
+        }
+
+        prefs.setBackgroundSyncEnabled(false)
         scheduler.cancelPeriodicSync()?.result?.get()
         val statusAfterDisable = BackgroundSyncStatusProvider(context).observeStatus().first()
-        assertTrue(statusAfterDisable.isWorkManagerAvailable)
+        assertTrue(
+            "WorkManager unavailable: ${statusAfterDisable.stateLabel}",
+            statusAfterDisable.isWorkManagerAvailable,
+        )
         assertEquals(false, statusAfterDisable.isPeriodicSyncScheduled)
         assertEquals("Disabled (Foreground only)", statusAfterDisable.stateLabel)
     }

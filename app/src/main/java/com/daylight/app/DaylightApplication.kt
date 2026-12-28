@@ -12,7 +12,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -52,10 +54,12 @@ class DaylightApplication : Application(), Configuration.Provider {
             val prefs = runCatching {
                 preferencesRepository.preferencesFlow.first()
             }.getOrNull()
+            if (!isActive) return@launch
             if (prefs != null) {
                 bedtimeAlarmScheduler.syncBedtimeAlarm(prefs)
             }
             val enabled = prefs?.backgroundSyncEnabled ?: false
+            if (!isActive) return@launch
             if (enabled) {
                 workScheduler.ensurePeriodicSyncScheduled()
             } else {
@@ -67,10 +71,15 @@ class DaylightApplication : Application(), Configuration.Provider {
                         .get()
                         .any { !it.state.isFinished }
                 }.getOrDefault(false)
-                if (hasActiveWork) {
+                if (isActive && hasActiveWork) {
                     workScheduler.cancelPeriodicSync()
                 }
             }
         }
+    }
+
+    override fun onTerminate() {
+        applicationScope.cancel()
+        super.onTerminate()
     }
 }

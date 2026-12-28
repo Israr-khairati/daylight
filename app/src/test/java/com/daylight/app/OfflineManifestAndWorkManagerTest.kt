@@ -54,11 +54,16 @@ class OfflineManifestAndWorkManagerTest {
         (context.applicationContext as? DaylightApplication)?.startupWorkSyncJob?.join()
         WorkManagerTestInitHelper.initializeTestWorkManager(
             context,
-            Configuration.Builder().build(),
+            Configuration.Builder()
+                .setExecutor(androidx.work.testing.SynchronousExecutor())
+                .build(),
         )
         val provider = BackgroundSyncStatusProvider(context)
         val status = provider.observeStatus().first()
-        assertTrue(status.isWorkManagerAvailable)
+        assertTrue(
+            "WorkManager unavailable: ${status.stateLabel}",
+            status.isWorkManagerAvailable,
+        )
         assertFalse(status.isPeriodicSyncScheduled)
     }
 
