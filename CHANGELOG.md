@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.9] — 2026-12-28 (`versionCode 12`)
+### Home Widget, Per-App Limits, Sleep Habits, Goal Streaks & Enhanced PDF/CSV Reports
+- **Offline Home Screen Widget (`DaylightWidgetProvider`):** Glanceable dark launcher widget showing today's screen time, daily goal progress bar, last primary sleep duration, and longest phone-free break without network permissions or background polling.
+- **Per-App Daily Time Limits & Alerts (`AppLimitEntity`, `UsageScreen`, `GoalsScreen`, `LocalNotificationHelper`):** Set daily usage limits (`15m`, `30m`, `1h`, `2h`, `3h`, or custom clear) from App Details and review/clear active limits from Settings -> Goals; fires a local once-per-day alert when notifications are enabled.
+- **Optional Permission-Free Bedtime Alarm (`BedtimeAlarmScheduler`, `BedtimeAlarmReceiver`):** Schedules an internal `AlarmManager.setWindow` reminder 15 minutes before preferred bedtime when Sleep Schedule Reminder + Preferred Bedtime + Notifications are enabled, with zero `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM` permissions.
+- **Sleep Habits & Manual Time Editor (`SleepSyncEngine`, `SleepViewModel`, `SleepDetailsScreen`, `InsightsEngine`):** Tracks bounded pre-sleep app (`45m` pre-onset window, excluding launcher/SystemUI), post-wake pickup delay (`0–180m`), and lets users manually adjust sleep start/end times (`isManuallyEdited = true`) while clipping/preserving night wake segments and blocking reconciliation overwrites.
+- **Goal Streaks (`InsightsEngine`, `HomeScreen`, `InsightsScreen`):** Computes consecutive daily streaks against configured screen-time and sleep-duration goals without inventing targets when unconfigured.
+- **Upgraded Reports & Performance (`LocalDataExporter`, `PackageMetadataResolver`, Room `v4`):** Added date-range presets (`Last 7 days`, `Last 30 days`, `All history`) in `PrivacyScreen`, executive summary + proportional PDF bar charts + night timelines + daily pickup/night-usage columns + `Page X of Y` footers, fixed overnight battery span rate calculation, added 128-entry package metadata LRU cache, bounded UI streams to 90 days, and shipped Room `v4` (`MIGRATION_3_4`) with JSON backup/restore parity.
+- **Verification:** `63 / 63` JVM/Robolectric tests pass (`0` failed, `0` skipped), `0` Lint errors and `0` code/resource warnings, and debug/release APKs pass `aapt2 dump permissions` zero-network audit.
+
 ## [1.0.8] — 2026-12-26 (`versionCode 11`)
 ### Net Split-Night Sleep Calculation, Night Timeline & Showcase Gallery
 - **Net Sleep Calculation & Split-Night Merging (`SleepDetectionEngine`, `SleepSyncEngine`):** Excludes awake phone-use minutes from calculated `durationMinutes` across both brief (`<= 5m`) checks and mid-night wakeups; bridges nocturnal `>= 90m` sleep bouts separated by `<= 45m` phone activity (up to `90m` when both bouts `>= 3h`, capped at `90m` total night wake time and blocked across shutdown/reboot gaps); automatically consolidates superseded legacy split rows without losing linked notes.

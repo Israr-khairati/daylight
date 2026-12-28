@@ -12,7 +12,10 @@ import com.daylight.app.core.permissions.PermissionChecker
 import com.daylight.app.core.preferences.UserPreferencesRepository
 import com.daylight.app.core.utilities.DaylightFormatters
 import com.daylight.app.core.utilities.TimeProvider
+import com.daylight.app.data.dao.AppLimitDao
+import com.daylight.app.data.dao.AppUsageDao
 import com.daylight.app.data.dao.DailyUsageDao
+import com.daylight.app.system.usage.PackageMetadataResolver
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
@@ -36,7 +39,7 @@ class LocalNotificationHelper @Inject constructor(
                 "Daily screen-time reminders",
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = "Local notifications when daily screen-time goals are reached."
+                description = "Local notifications when daily screen-time or app limits are reached."
             },
             NotificationChannel(
                 CHANNEL_SLEEP_SCHEDULE,
@@ -88,6 +91,37 @@ class LocalNotificationHelper @Inject constructor(
         manager.notify(notificationId, notification)
     }
 
+    fun notifySleepSchedule(title: String, message: String) {
+        showLocalNotification(
+            notificationId = ID_SLEEP_REMINDER,
+            channelId = CHANNEL_SLEEP_SCHEDULE,
+            title = title,
+            body = message,
+        )
+    }
+
+    fun wasAppLimitNotified(dateKey: String, packageName: String): Boolean {
+        val prefs = context.getSharedPreferences(ALERT_STATE_PREFS, Context.MODE_PRIVATE)
+        val storedDate = prefs.getString(KEY_APP_LIMIT_DATE, null)
+        if (storedDate != dateKey) return false
+        val notified = prefs.getStringSet(KEY_APP_LIMIT_PKGS, emptySet()) ?: emptySet()
+        return packageName in notified
+    }
+
+    fun markAppLimitNotified(dateKey: String, packageName: String) {
+        val prefs = context.getSharedPreferences(ALERT_STATE_PREFS, Context.MODE_PRIVATE)
+        val existingDate = prefs.getString(KEY_APP_LIMIT_DATE, null)
+        val updatedSet = if (existingDate == dateKey) {
+            (prefs.getStringSet(KEY_APP_LIMIT_PKGS, emptySet()) ?: emptySet()) + packageName
+        } else {
+            setOf(packageName)
+        }
+        prefs.edit()
+            .putString(KEY_APP_LIMIT_DATE, dateKey)
+            .putStringSet(KEY_APP_LIMIT_PKGS, updatedSet)
+            .apply()
+    }
+
     companion object {
         const val CHANNEL_WELLBEING_GOALS = "daylight_wellbeing_goals"
         const val CHANNEL_SLEEP_SCHEDULE = "daylight_sleep_schedule"
@@ -96,6 +130,11 @@ class LocalNotificationHelper @Inject constructor(
         const val ID_SCREEN_GOAL = 1001
         const val ID_SLEEP_REMINDER = 1002
         const val ID_WEEKLY_SUMMARY = 1003
+        const val ID_APP_LIMIT_BASE = 2000
+
+        private const val ALERT_STATE_PREFS = "daylight_local_alert_state"
+        private const val KEY_APP_LIMIT_DATE = "app_limit_date"
+        private const val KEY_APP_LIMIT_PKGS = "app_limit_pkgs"
     }
 }
 
@@ -104,6 +143,9 @@ class NotificationEvaluator @Inject constructor(
     private val permissionChecker: PermissionChecker,
     private val preferencesRepository: UserPreferencesRepository,
     private val dailyUsageDao: DailyUsageDao,
+    private val appUsageDao: AppUsageDao,
+    private val appLimitDao: AppLimitDao,
+    private val packageMetadataResolver: PackageMetadataResolver,
     private val timeProvider: TimeProvider,
     private val notificationHelper: LocalNotificationHelper,
 ) {
@@ -135,7 +177,29 @@ class NotificationEvaluator @Inject constructor(
             }
         }
 
-        // 2. Sleep Schedule Reminder (within 30m before/after preferred bedtime)
+        // 2. Per-App Daily Limits Reached
+        val limits = appLimitDao.getAll()
+        if (limits.isNotEmpty()) {
+            val todayApps = appUsageDao.observeByDate(todayKey).first().associateBy { it.packageName }
+            limits.forEach { limit ->
+                val used = todayApps[limit.packageName]?.foregroundMinutes ?: 0
+                if (used >= limit.dailyLimitMinutes &&
+                    !notificationHelper.wasAppLimitNotified(todayKey, limit.packageName)
+                ) {
+                    val appName = packageMetadataResolver.resolve(limit.packageName).displayName
+                    notificationHelper.showLocalNotification(
+                        notificationId = LocalNotificationHelper.ID_APP_LIMIT_BASE +
+                            (limit.packageName.hashCode() and 0x0FFF),
+                        channelId = LocalNotificationHelper.CHANNEL_WELLBEING_GOALS,
+                        title = "$appName limit reached",
+                        body = "Used ${DaylightFormatters.formatDuration(used)} today (daily limit: ${DaylightFormatters.formatDuration(limit.dailyLimitMinutes)}).",
+                    )
+                    notificationHelper.markAppLimitNotified(todayKey, limit.packageName)
+                }
+            }
+        }
+
+        // 3. Sleep Schedule Reminder (within 30m before/after preferred bedtime)
         val bedtime = prefs.preferredBedtimeMinutes
         if (prefs.sleepReminderEnabled &&
             bedtime != null &&
@@ -143,17 +207,15 @@ class NotificationEvaluator @Inject constructor(
         ) {
             val diff = abs(nowMinutes - bedtime).let { minOf(it, 1440 - it) }
             if (diff <= 30) {
-                notificationHelper.showLocalNotification(
-                    notificationId = LocalNotificationHelper.ID_SLEEP_REMINDER,
-                    channelId = LocalNotificationHelper.CHANNEL_SLEEP_SCHEDULE,
+                notificationHelper.notifySleepSchedule(
                     title = "Bedtime window approaching",
-                    body = "Your preferred bedtime (${DaylightFormatters.formatMinutesFromMidnight(bedtime)}) is near.",
+                    message = "Your preferred bedtime (${DaylightFormatters.formatMinutesFromMidnight(bedtime)}) is near.",
                 )
                 preferencesRepository.markSleepReminderNotified(todayKey)
             }
         }
 
-        // 3. Weekly Summary (Sunday evening or Monday when >= 3 days exist)
+        // 4. Weekly Summary (Sunday evening or Monday when >= 3 days exist)
         if (prefs.weeklySummaryEnabled &&
             (today.dayOfWeek == DayOfWeek.SUNDAY || today.dayOfWeek == DayOfWeek.MONDAY)
         ) {

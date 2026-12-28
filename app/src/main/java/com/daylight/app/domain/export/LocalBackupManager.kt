@@ -10,6 +10,7 @@ import com.daylight.app.data.dao.DailyUsageDao
 import com.daylight.app.data.dao.HourlyUsageDao
 import com.daylight.app.data.dao.PersonalNoteDao
 import com.daylight.app.data.dao.SleepSessionDao
+import com.daylight.app.data.entities.AppLimitEntity
 import com.daylight.app.data.entities.AppUsageEntity
 import com.daylight.app.data.entities.DailyUsageEntity
 import com.daylight.app.data.entities.HourlyUsageEntity
@@ -39,6 +40,7 @@ data class BackupRestoreSummary(
     val hourlyUsageRestored: Int = 0,
     val appUsageRestored: Int = 0,
     val notesRestored: Int = 0,
+    val appLimitsRestored: Int = 0,
     val skippedDuplicatesOrDeleted: Int = 0,
 ) {
     val totalRestored: Int
@@ -46,7 +48,8 @@ data class BackupRestoreSummary(
             dailyUsageRestored +
             hourlyUsageRestored +
             appUsageRestored +
-            notesRestored
+            notesRestored +
+            appLimitsRestored
 }
 
 @Singleton
@@ -106,6 +109,7 @@ class LocalBackupManager @Inject constructor(
         val hourlyUsage = hourlyUsageDao.observeAll().first()
         val appUsage = appUsageDao.observeAll().first()
         val notes = personalNoteDao.observeAll().first()
+        val appLimits = database.appLimitDao().getAll()
 
         val root = JSONObject().apply {
             put("formatVersion", CURRENT_FORMAT_VERSION)
@@ -137,6 +141,9 @@ class LocalBackupManager @Inject constructor(
                                 if (session.timelineSegments.isNotEmpty()) {
                                     put("timelineSegments", session.timelineSegments)
                                 }
+                                session.lastPreSleepAppPackage?.let { put("lastPreSleepAppPackage", it) }
+                                session.firstPostWakeAppPackage?.let { put("firstPostWakeAppPackage", it) }
+                                session.morningPickupDelayMinutes?.let { put("morningPickupDelayMinutes", it) }
                             },
                         )
                     }
@@ -202,6 +209,20 @@ class LocalBackupManager @Inject constructor(
                                 put("content", note.content)
                                 put("createdAt", note.createdAt)
                                 put("updatedAt", note.updatedAt)
+                            },
+                        )
+                    }
+                },
+            )
+            put(
+                "appLimits",
+                JSONArray().apply {
+                    appLimits.forEach { limit ->
+                        put(
+                            JSONObject().apply {
+                                put("packageName", limit.packageName)
+                                put("dailyLimitMinutes", limit.dailyLimitMinutes)
+                                put("updatedAt", limit.updatedAt)
                             },
                         )
                     }
@@ -345,12 +366,26 @@ class LocalBackupManager @Inject constructor(
                 }
             }
 
+            val existingLimitPkgs = database.appLimitDao().getAll().map { it.packageName }.toHashSet()
+            val limitsToInsert = mutableListOf<AppLimitEntity>()
+            parsed.appLimits.forEach { limit ->
+                if (existingLimitPkgs.add(limit.packageName)) {
+                    limitsToInsert += limit
+                } else {
+                    skipped += 1
+                }
+            }
+            if (limitsToInsert.isNotEmpty()) {
+                database.appLimitDao().upsertAll(limitsToInsert)
+            }
+
             BackupRestoreSummary(
                 sleepSessionsRestored = restoredSleepCount,
                 dailyUsageRestored = dailyToInsert.size,
                 hourlyUsageRestored = hourlyToInsert.size,
                 appUsageRestored = appToInsert.size,
                 notesRestored = restoredNotesCount,
+                appLimitsRestored = limitsToInsert.size,
                 skippedDuplicatesOrDeleted = skipped,
             )
         }
@@ -421,12 +456,25 @@ class LocalBackupManager @Inject constructor(
             }
         }
 
+        val limitArray = optionalArray(root, "appLimits")
+        val appLimits = mutableListOf<AppLimitEntity>()
+        for (i in 0 until limitArray.length()) {
+            val obj = limitArray.optJSONObject(i)
+            val parsed = obj?.let(::parseAppLimit)
+            if (parsed != null) {
+                appLimits += parsed
+            } else {
+                rejected += 1
+            }
+        }
+
         return ParsedBackupPayload(
             sleepSessions = sleepSessions,
             dailyUsage = dailyUsage,
             hourlyUsage = hourlyUsage,
             appUsage = appUsage,
             personalNotes = personalNotes,
+            appLimits = appLimits,
             rejectedCount = rejected,
         )
     }
@@ -467,6 +515,21 @@ class LocalBackupManager @Inject constructor(
         val createdAt = obj.optLong("createdAt", startTime).coerceAtLeast(1L)
         val rawSegments = if (obj.isNull("timelineSegments")) "" else obj.optString("timelineSegments", "")
         val timelineSegments = SleepTimelineCodec.encode(SleepTimelineCodec.decode(rawSegments))
+        val lastPreSleepApp = if (obj.isNull("lastPreSleepAppPackage")) {
+            null
+        } else {
+            sanitizePackageName(obj.optString("lastPreSleepAppPackage", ""))
+        }
+        val firstPostWakeApp = if (obj.isNull("firstPostWakeAppPackage")) {
+            null
+        } else {
+            sanitizePackageName(obj.optString("firstPostWakeAppPackage", ""))
+        }
+        val morningPickupDelay = if (!obj.has("morningPickupDelayMinutes") || obj.isNull("morningPickupDelayMinutes")) {
+            null
+        } else {
+            obj.optInt("morningPickupDelayMinutes", -1).takeIf { it in 0..180 }
+        }
 
         return ParsedSleepSession(
             originalId = originalId,
@@ -491,6 +554,9 @@ class LocalBackupManager @Inject constructor(
                 deletedAt = null,
                 createdAt = createdAt,
                 timelineSegments = timelineSegments,
+                lastPreSleepAppPackage = lastPreSleepApp,
+                firstPostWakeAppPackage = firstPostWakeApp,
+                morningPickupDelayMinutes = morningPickupDelay,
             ),
         )
     }
@@ -571,6 +637,18 @@ class LocalBackupManager @Inject constructor(
         )
     }
 
+    private fun parseAppLimit(obj: JSONObject): AppLimitEntity? {
+        val packageName = sanitizePackageName(obj.optString("packageName", "")) ?: return null
+        val limitMinutes = obj.optInt("dailyLimitMinutes", -1)
+        if (limitMinutes !in 5..720) return null
+        val updatedAt = obj.optLong("updatedAt", timeProvider.nowMillis()).coerceAtLeast(1L)
+        return AppLimitEntity(
+            packageName = packageName,
+            dailyLimitMinutes = limitMinutes,
+            updatedAt = updatedAt,
+        )
+    }
+
     private fun isSameOrOverlappingSession(candidate: SleepSessionEntity, existing: SleepSessionEntity): Boolean {
         if (candidate.startTime == existing.startTime && candidate.endTime == existing.endTime) {
             return true
@@ -639,6 +717,7 @@ class LocalBackupManager @Inject constructor(
         val hourlyUsage: List<HourlyUsageEntity>,
         val appUsage: List<AppUsageEntity>,
         val personalNotes: List<PersonalNoteEntity>,
+        val appLimits: List<AppLimitEntity>,
         val rejectedCount: Int,
     )
 
@@ -657,6 +736,7 @@ class LocalBackupManager @Inject constructor(
             "hourlyUsage",
             "appUsage",
             "personalNotes",
+            "appLimits",
         )
         private val VALID_SESSION_TYPES = setOf("PRIMARY_SLEEP", "NAP")
         private val PACKAGE_NAME_REGEX = Regex("^[a-zA-Z0-9._-]+$")

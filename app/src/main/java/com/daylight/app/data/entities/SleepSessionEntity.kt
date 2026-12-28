@@ -36,5 +36,8 @@ data class SleepSessionEntity(
     val createdAt: Long,
     @ColumnInfo(defaultValue = "''")
     val timelineSegments: String = "",
+    val lastPreSleepAppPackage: String? = null,
+    val firstPostWakeAppPackage: String? = null,
+    val morningPickupDelayMinutes: Int? = null,
 )
 

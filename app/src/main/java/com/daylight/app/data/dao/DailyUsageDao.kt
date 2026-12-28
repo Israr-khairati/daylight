@@ -12,6 +12,9 @@ interface DailyUsageDao {
     @Query("SELECT * FROM daily_usage ORDER BY date DESC")
     fun observeAll(): Flow<List<DailyUsageEntity>>
 
+    @Query("SELECT * FROM daily_usage WHERE date >= :startDate ORDER BY date DESC")
+    fun observeSince(startDate: String): Flow<List<DailyUsageEntity>>
+
     @Query("SELECT * FROM daily_usage WHERE date = :date")
     fun observeByDate(date: String): Flow<DailyUsageEntity?>
 

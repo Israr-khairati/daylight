@@ -16,6 +16,7 @@ import com.daylight.app.data.dao.ScreenEventDao
 import com.daylight.app.domain.sleep.SleepSessionType
 import com.daylight.app.domain.sleep.SleepTimelineCodec
 import com.daylight.app.domain.sleep.SleepTimelineSegment
+import com.daylight.app.system.usage.PackageMetadataResolver
 import com.daylight.app.ui.navigation.DaylightRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +40,7 @@ data class SleepUiState(
     val preferences: DaylightPreferences = DaylightPreferences(),
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SleepViewModel @Inject constructor(
     sleepRepository: SleepRepository,
@@ -48,10 +50,13 @@ class SleepViewModel @Inject constructor(
 
     private val insightsEngine = InsightsEngine()
     private val currentDateFlow = MutableStateFlow(timeProvider.todayDate())
+    private val recentSleepFlow = currentDateFlow.flatMapLatest { today ->
+        sleepRepository.observeActiveSince(today.minusDays(89).toString())
+    }
 
     val uiState: StateFlow<SleepUiState> = combine(
         currentDateFlow,
-        sleepRepository.observeAllActive(),
+        recentSleepFlow,
         sleepRepository.observeLatestPrimarySleep(),
         preferencesRepository.preferencesFlow,
     ) { today, sessions, latestPrimary, prefs ->
@@ -92,6 +97,8 @@ data class SleepDetailsUiState(
     val timelineSegments: List<SleepTimelineSegment> = emptyList(),
     val linkedNotes: List<PersonalNoteEntity> = emptyList(),
     val noteDraft: String = "",
+    val lastPreSleepAppName: String? = null,
+    val firstPostWakeAppName: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -101,6 +108,7 @@ class SleepDetailsViewModel @Inject constructor(
     private val sleepRepository: SleepRepository,
     private val personalNoteRepository: PersonalNoteRepository,
     private val screenEventDao: ScreenEventDao,
+    private val packageMetadataResolver: PackageMetadataResolver,
 ) : ViewModel() {
 
     private val sessionId: Long = savedStateHandle.get<Long>(DaylightRoutes.SLEEP_DETAILS_ARG) ?: -1L
@@ -146,6 +154,12 @@ class SleepDetailsViewModel @Inject constructor(
             timelineSegments = timeline,
             linkedNotes = notes,
             noteDraft = draft,
+            lastPreSleepAppName = session?.lastPreSleepAppPackage?.let {
+                packageMetadataResolver.resolve(it).displayName
+            },
+            firstPostWakeAppName = session?.firstPostWakeAppPackage?.let {
+                packageMetadataResolver.resolve(it).displayName
+            },
         )
     }.stateIn(
         scope = viewModelScope,
@@ -167,6 +181,17 @@ class SleepDetailsViewModel @Inject constructor(
                 sleepSessionId = sessionId,
             )
             noteDraftFlow.value = ""
+        }
+    }
+
+    fun updateSleepTimes(newStartMillis: Long, newEndMillis: Long) {
+        if (sessionId <= 0L) return
+        viewModelScope.launch {
+            sleepRepository.updateManualSleepTimes(
+                id = sessionId,
+                newStartMillis = newStartMillis,
+                newEndMillis = newEndMillis,
+            )
         }
     }
 

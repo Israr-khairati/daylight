@@ -13,3 +13,4 @@ captures/
 signing/*.jks
 signing/*.keystore
 keystore.properties
+.kotlin/

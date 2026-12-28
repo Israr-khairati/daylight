@@ -55,6 +55,22 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+
+        <receiver
+            android:name=".system.notifications.BedtimeAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".system.widget.DaylightWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.appwidget.provider"
+                android:resource="@xml/daylight_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

@@ -15,6 +15,7 @@ import com.daylight.app.data.entities.SleepSessionEntity
 import com.daylight.app.data.repository.PersonalNoteRepository
 import com.daylight.app.data.repository.SleepRepository
 import com.daylight.app.data.repository.UsageRepository
+import com.daylight.app.domain.insights.GoalStreaksSummary
 import com.daylight.app.domain.insights.InsightsEngine
 import com.daylight.app.domain.sleep.SleepSessionType
 import com.daylight.app.domain.usage.UsageMetricsCalculator
@@ -52,6 +53,7 @@ data class HomeUiState(
     val preferences: DaylightPreferences = DaylightPreferences(),
     val recentNotes: List<PersonalNoteEntity> = emptyList(),
     val batterySnapshot: BatterySnapshot = BatterySnapshot(null, null),
+    val goalStreaks: GoalStreaksSummary = GoalStreaksSummary(),
     val noteTitleDraft: String = "",
     val noteDraft: String = "",
     val isNoteSheetOpen: Boolean = false,
@@ -82,14 +84,20 @@ class HomeViewModel @Inject constructor(
     private val noteSheetOpenFlow = MutableStateFlow(false)
     private val insightsEngine = InsightsEngine()
 
+    private val recentSleepFlow = currentDateFlow.flatMapLatest { date ->
+        sleepRepository.observeActiveSince(date.minusDays(89).toString())
+    }
+    private val recentDailyFlow = currentDateFlow.flatMapLatest { date ->
+        usageRepository.observeDailyUsageSince(date.minusDays(89).toString())
+    }
     private val todayAppsFlow = currentDateFlow.flatMapLatest { date ->
         usageRepository.observeAppUsage(date.toString())
     }
 
     private val dataCombineFlow = combine(
         currentDateFlow,
-        sleepRepository.observeAllActive(),
-        usageRepository.observeAllDailyUsage(),
+        recentSleepFlow,
+        recentDailyFlow,
         todayAppsFlow,
     ) { activeDate, allSleep, allDaily, todayApps ->
         HomeCombinedData(activeDate, allSleep, allDaily, todayApps)
@@ -168,6 +176,13 @@ class HomeViewModel @Inject constructor(
             preferences = prefs,
             recentNotes = notes,
             batterySnapshot = battery,
+            goalStreaks = insightsEngine.computeGoalStreaks(
+                dailyUsages = allDaily,
+                sleepSessions = allSleep,
+                dailyScreenGoalMinutes = prefs.dailyScreenTimeGoalMinutes,
+                sleepGoalMinutes = prefs.preferredSleepGoalMinutes,
+                today = todayDate,
+            ),
             noteTitleDraft = editor.first,
             noteDraft = editor.second,
             isNoteSheetOpen = editor.third,

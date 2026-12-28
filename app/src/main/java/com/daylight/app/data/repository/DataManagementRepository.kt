@@ -142,6 +142,7 @@ class RoomDataManagementRepository @Inject constructor(
             screenEventDao.deleteAll()
             batterySampleDao.deleteAll()
             diagnosticLogDao.deleteAll()
+            database.appLimitDao().deleteAll()
         }
         preferencesRepository.resetAllPreferencesPreservingOnboarding(preserveOnboarding)
     }

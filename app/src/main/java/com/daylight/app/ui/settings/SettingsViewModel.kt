@@ -7,14 +7,20 @@ import com.daylight.app.core.permissions.PermissionChecker
 import com.daylight.app.core.preferences.DaylightPreferences
 import com.daylight.app.core.preferences.ThemeMode
 import com.daylight.app.core.preferences.UserPreferencesRepository
+import com.daylight.app.data.entities.AppLimitEntity
 import com.daylight.app.data.entities.PersonalNoteEntity
 import com.daylight.app.data.repository.PersonalNoteRepository
+import com.daylight.app.data.repository.UsageRepository
+import com.daylight.app.system.notifications.BedtimeAlarmScheduler
+import com.daylight.app.system.usage.AppMetadata
+import com.daylight.app.system.usage.PackageMetadataResolver
 import com.daylight.app.workers.BackgroundSyncScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -24,6 +30,7 @@ data class SettingsUiState(
     val preferences: DaylightPreferences = DaylightPreferences(),
     val permissionState: DaylightPermissionState = DaylightPermissionState(),
     val notes: List<PersonalNoteEntity> = emptyList(),
+    val appLimits: List<Pair<AppLimitEntity, AppMetadata>> = emptyList(),
     val editingNoteId: Long? = null,
     val noteTitleDraft: String = "",
     val noteContentDraft: String = "",
@@ -35,6 +42,9 @@ class SettingsViewModel @Inject constructor(
     private val permissionChecker: PermissionChecker,
     private val personalNoteRepository: PersonalNoteRepository,
     private val backgroundSyncScheduler: BackgroundSyncScheduler,
+    private val bedtimeAlarmScheduler: BedtimeAlarmScheduler,
+    private val usageRepository: UsageRepository,
+    private val packageMetadataResolver: PackageMetadataResolver,
 ) : ViewModel() {
 
     private val permissionFlow = MutableStateFlow(permissionChecker.currentState())
@@ -42,22 +52,31 @@ class SettingsViewModel @Inject constructor(
     private val noteTitleFlow = MutableStateFlow("")
     private val noteContentFlow = MutableStateFlow("")
 
-    val uiState: StateFlow<SettingsUiState> = combine(
+    private val coreBundleFlow = combine(
         preferencesRepository.preferencesFlow,
         permissionFlow,
         personalNoteRepository.observeAllNotes(),
+        usageRepository.observeAppLimits(),
+    ) { prefs, perms, notes, limits ->
+        val resolvedLimits = limits.map { it to packageMetadataResolver.resolve(it.packageName) }
+        SettingsUiState(
+            preferences = prefs,
+            permissionState = perms,
+            notes = notes,
+            appLimits = resolvedLimits,
+        )
+    }
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        coreBundleFlow,
         editingIdFlow,
         noteTitleFlow,
         noteContentFlow,
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        SettingsUiState(
-            preferences = values[0] as DaylightPreferences,
-            permissionState = values[1] as DaylightPermissionState,
-            notes = values[2] as List<PersonalNoteEntity>,
-            editingNoteId = values[3] as Long?,
-            noteTitleDraft = values[4] as String,
-            noteContentDraft = values[5] as String,
+    ) { core, editingId, noteTitle, noteContent ->
+        core.copy(
+            editingNoteId = editingId,
+            noteTitleDraft = noteTitle,
+            noteContentDraft = noteContent,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -103,12 +122,14 @@ class SettingsViewModel @Inject constructor(
     fun setPreferredSleepWindow(bedtimeMinutes: Int?, wakeTimeMinutes: Int?) {
         viewModelScope.launch {
             preferencesRepository.setPreferredSleepWindow(bedtimeMinutes, wakeTimeMinutes)
+            bedtimeAlarmScheduler.syncBedtimeAlarm(preferencesRepository.preferencesFlow.first())
         }
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setNotificationsEnabled(enabled)
+            bedtimeAlarmScheduler.syncBedtimeAlarm(preferencesRepository.preferencesFlow.first())
         }
     }
 
@@ -121,12 +142,19 @@ class SettingsViewModel @Inject constructor(
     fun setSleepReminderEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setSleepReminderEnabled(enabled)
+            bedtimeAlarmScheduler.syncBedtimeAlarm(preferencesRepository.preferencesFlow.first())
         }
     }
 
     fun setWeeklySummaryEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setWeeklySummaryEnabled(enabled)
+        }
+    }
+
+    fun removeAppLimit(packageName: String) {
+        viewModelScope.launch {
+            usageRepository.setAppLimit(packageName, null)
         }
     }
 

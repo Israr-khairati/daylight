@@ -271,12 +271,19 @@ class InsightsAndExportTest {
     @Test
     fun localDataExporter_generatesSafeCsvAndValidPdfLocally() {
         val context: Context = ApplicationProvider.getApplicationContext()
+        val prefs = com.daylight.app.core.preferences.DataStoreUserPreferencesRepository(
+            androidx.datastore.preferences.core.PreferenceDataStoreFactory.create {
+                context.filesDir.resolve("export_test_${System.nanoTime()}.preferences_pb")
+            },
+        )
         val exporter = LocalDataExporter(
             context = context,
             sleepSessionDao = database.sleepSessionDao(),
             dailyUsageDao = database.dailyUsageDao(),
             appUsageDao = database.appUsageDao(),
             personalNoteDao = database.personalNoteDao(),
+            hourlyUsageDao = database.hourlyUsageDao(),
+            preferencesRepository = prefs,
             packageMetadataResolver = AndroidPackageMetadataResolver(context),
             timeProvider = timeProvider,
         )
@@ -329,12 +336,19 @@ class InsightsAndExportTest {
     @Test
     fun localDataExporter_neutralizesTabbedAndSpacedFormulasWrapsNotesAndDoesNotDropAt30Rows() {
         val context: Context = ApplicationProvider.getApplicationContext()
+        val prefs = com.daylight.app.core.preferences.DataStoreUserPreferencesRepository(
+            androidx.datastore.preferences.core.PreferenceDataStoreFactory.create {
+                context.filesDir.resolve("export_wrap_${System.nanoTime()}.preferences_pb")
+            },
+        )
         val exporter = LocalDataExporter(
             context = context,
             sleepSessionDao = database.sleepSessionDao(),
             dailyUsageDao = database.dailyUsageDao(),
             appUsageDao = database.appUsageDao(),
             personalNoteDao = database.personalNoteDao(),
+            hourlyUsageDao = database.hourlyUsageDao(),
+            preferencesRepository = prefs,
             packageMetadataResolver = AndroidPackageMetadataResolver(context),
             timeProvider = timeProvider,
         )
@@ -365,5 +379,128 @@ class InsightsAndExportTest {
         assertTrue(pdfLines.any { it.text.contains("2026-11-45") })
         assertTrue(pdfLines.all { it.text.length <= 90 })
         assertTrue(pdfLines.any { it.text.contains("Second line mentions") })
+    }
+
+    @Test
+    fun insightsEngine_computesStreaksAndHabitInsightsAndExporterProducesSummaryTimelineBars() = runTest {
+        val engine = InsightsEngine()
+        val dailies = listOf(
+            DailyUsageEntity("2026-12-23", 120, 100L, 200L, 5, 300, DataCompleteness.COMPLETE.storageValue, 1L),
+            DailyUsageEntity("2026-12-22", 150, 100L, 200L, 6, 300, DataCompleteness.COMPLETE.storageValue, 1L),
+            DailyUsageEntity("2026-12-21", 170, 100L, 200L, 4, 300, DataCompleteness.COMPLETE.storageValue, 1L),
+            DailyUsageEntity("2026-12-20", 240, 100L, 200L, 8, 200, DataCompleteness.COMPLETE.storageValue, 1L),
+        )
+        val sessions = (20..22).map { day ->
+            SleepSessionEntity(
+                id = day.toLong(),
+                startTime = ZonedDateTime.of(2026, 12, day, 23, 0, 0, 0, zone).toInstant().toEpochMilli(),
+                endTime = ZonedDateTime.of(2026, 12, day + 1, 7, 15, 0, 0, zone).toInstant().toEpochMilli(),
+                wakeDate = "2026-12-${day + 1}",
+                durationMinutes = 495,
+                confidenceScore = 88,
+                confidenceBreakdown = "Duration",
+                interruptionMinutes = 15,
+                interruptionCount = 1,
+                sessionType = SleepSessionType.PRIMARY_SLEEP.storageValue,
+                dataCompleteness = DataCompleteness.COMPLETE.storageValue,
+                detectionMethod = "SCREEN_INACTIVITY_V2",
+                zoneId = zone.id,
+                createdAt = 100L,
+                timelineSegments = "S:1000-2000;A:2000-2900;S:2900-5000",
+                lastPreSleepAppPackage = "com.example.youtube",
+                firstPostWakeAppPackage = "com.example.whatsapp",
+                morningPickupDelayMinutes = 9,
+            )
+        }
+        val streaks = engine.computeGoalStreaks(
+            dailyUsages = dailies,
+            sleepSessions = sessions,
+            dailyScreenGoalMinutes = 180,
+            sleepGoalMinutes = 480,
+            today = today,
+        )
+        assertEquals(3, streaks.screenGoalStreakDays)
+        assertEquals(3, streaks.sleepGoalStreakNights)
+
+        val items = engine.generateInsights(
+            sleepSessions = sessions,
+            dailyUsages = dailies,
+            hourlyUsages = emptyList(),
+            topWeeklyAppName = "YouTube",
+            topWeeklyAppMinutes = 95,
+            today = today,
+            zoneId = zone,
+            resolveAppName = { pkg -> if (pkg.contains("youtube")) "YouTube" else "WhatsApp" },
+        )
+        val preSleep = items.first { it.id == "wellbeing_presleep_app" }
+        val morningPickup = items.first { it.id == "sleep_morning_pickup" }
+        assertTrue(preSleep.isAvailable)
+        assertEquals("YouTube", preSleep.headlineValue)
+        assertTrue(morningPickup.isAvailable)
+        assertEquals("9m wait", morningPickup.headlineValue)
+
+        // Backup roundtrip preserves appLimits and habit columns
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val sleepRepo = com.daylight.app.data.repository.RoomSleepRepository(database.sleepSessionDao(), timeProvider)
+        database.sleepSessionDao().upsertAll(sessions)
+        database.appLimitDao().upsert(com.daylight.app.data.entities.AppLimitEntity("com.example.youtube", 60, 500L))
+        val backupMgr = com.daylight.app.domain.export.LocalBackupManager(
+            context, database, database.sleepSessionDao(), sleepRepo, database.dailyUsageDao(),
+            database.hourlyUsageDao(), database.appUsageDao(), database.personalNoteDao(), timeProvider,
+        )
+        val json = backupMgr.buildBackupJson()
+        val db2 = Room.inMemoryDatabaseBuilder(context, DaylightDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            val repo2 = com.daylight.app.data.repository.RoomSleepRepository(db2.sleepSessionDao(), timeProvider)
+            val restore2 = com.daylight.app.domain.export.LocalBackupManager(
+                context, db2, db2.sleepSessionDao(), repo2, db2.dailyUsageDao(),
+                db2.hourlyUsageDao(), db2.appUsageDao(), db2.personalNoteDao(), timeProvider,
+            ).restoreFromJson(json).getOrThrow()
+            assertEquals(1, restore2.appLimitsRestored)
+            assertEquals(60, db2.appLimitDao().observeForPackage("com.example.youtube").first()?.dailyLimitMinutes)
+            assertEquals("com.example.youtube", db2.sleepSessionDao().observeAllActive().first().first().lastPreSleepAppPackage)
+        } finally {
+            db2.close()
+        }
+
+        // Range filtering and CSV + PDF structure (Summary, Night timeline, Habit rows, Proportional bars)
+        database.sleepSessionDao().upsert(
+            SleepSessionEntity(
+                startTime = 1_000_000L,
+                endTime = 20_000_000L,
+                wakeDate = "2026-10-01",
+                durationMinutes = 300,
+                confidenceScore = 70,
+                confidenceBreakdown = "Duration",
+                interruptionMinutes = 0,
+                interruptionCount = 0,
+                sessionType = SleepSessionType.PRIMARY_SLEEP.storageValue,
+                dataCompleteness = DataCompleteness.COMPLETE.storageValue,
+                detectionMethod = "OLD",
+                zoneId = zone.id,
+                createdAt = 100L,
+            ),
+        )
+        val prefs = com.daylight.app.core.preferences.DataStoreUserPreferencesRepository(
+            androidx.datastore.preferences.core.PreferenceDataStoreFactory.create {
+                context.filesDir.resolve("export_range_${System.nanoTime()}.preferences_pb")
+            },
+        )
+        val exporter = LocalDataExporter(
+            context, database.sleepSessionDao(), database.dailyUsageDao(), database.appUsageDao(),
+            database.personalNoteDao(), database.hourlyUsageDao(), prefs, AndroidPackageMetadataResolver(context), timeProvider,
+        )
+        val filtered = exporter.collectSnapshot(com.daylight.app.domain.export.ExportRange.LAST_7_DAYS)
+        assertTrue(filtered.sleepSessions.none { it.wakeDate == "2026-10-01" })
+        val csv = exporter.buildCsvContent(filtered)
+        assertTrue(csv.contains("# Range,\"Last 7 days\""))
+        assertTrue(csv.contains("morningPickup=9m"))
+        val lines = exporter.buildPdfReportLines(filtered)
+        assertTrue(lines.any { it.text.contains("Executive Summary") })
+        assertTrue(lines.any { it.text.contains("Last app before bed") })
+        assertTrue(lines.any { it.text.contains("Morning pickup: 9m") })
+        assertTrue(lines.any { it.text.contains("Night timeline") })
+        assertTrue(lines.any { it.barProgress != null })
+        assertTrue(lines.all { it.text.length <= 90 })
     }
 }

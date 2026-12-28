@@ -146,6 +146,7 @@ class ComposeOnboardingAndThemeTest {
 
     @Test
     fun goalsScreen_rendersFlowRowChipsAndUpdatesGoalsInMidnightSlate() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val fakePrefs = FakeUserPreferencesRepository()
         val settingsViewModel = SettingsViewModel(
             preferencesRepository = fakePrefs,
@@ -154,6 +155,15 @@ class ComposeOnboardingAndThemeTest {
             backgroundSyncScheduler = object : com.daylight.app.workers.BackgroundSyncScheduler {
                 override fun syncSchedule(enabled: Boolean) = Unit
             },
+            bedtimeAlarmScheduler = com.daylight.app.system.notifications.BedtimeAlarmScheduler(
+                context,
+                object : TimeProvider {
+                    override fun nowMillis() = 1_766_500_000_000L
+                    override fun zoneId() = ZoneId.of("Asia/Kolkata")
+                },
+            ),
+            usageRepository = FakeNoOpUsageRepository(),
+            packageMetadataResolver = com.daylight.app.system.usage.AndroidPackageMetadataResolver(context),
         )
 
         composeRule.setContent {
@@ -188,6 +198,7 @@ class ComposeOnboardingAndThemeTest {
 
     @Test
     fun settingsScreen_showsOfflineUpdatesAndReleasesRow() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val fakePrefs = FakeUserPreferencesRepository()
         val settingsViewModel = SettingsViewModel(
             preferencesRepository = fakePrefs,
@@ -196,6 +207,15 @@ class ComposeOnboardingAndThemeTest {
             backgroundSyncScheduler = object : com.daylight.app.workers.BackgroundSyncScheduler {
                 override fun syncSchedule(enabled: Boolean) = Unit
             },
+            bedtimeAlarmScheduler = com.daylight.app.system.notifications.BedtimeAlarmScheduler(
+                context,
+                object : TimeProvider {
+                    override fun nowMillis() = 1_766_500_000_000L
+                    override fun zoneId() = ZoneId.of("Asia/Kolkata")
+                },
+            ),
+            usageRepository = FakeNoOpUsageRepository(),
+            packageMetadataResolver = com.daylight.app.system.usage.AndroidPackageMetadataResolver(context),
         )
 
         composeRule.setContent {
@@ -546,6 +566,9 @@ class ComposeOnboardingAndThemeTest {
             sleepRepository = FakeSleepRepository(listOf(session)),
             personalNoteRepository = FakePersonalNoteRepository(),
             screenEventDao = FakeEmptyScreenEventDao(),
+            packageMetadataResolver = com.daylight.app.system.usage.AndroidPackageMetadataResolver(
+                androidx.test.core.app.ApplicationProvider.getApplicationContext(),
+            ),
         )
 
         composeRule.setContent {
@@ -574,6 +597,10 @@ class ComposeOnboardingAndThemeTest {
         composeRule.onNodeWithText("25m").assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("4h 35m"))
         composeRule.onNodeWithText("4h 35m").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Edit times"))
+        composeRule.onNodeWithText("Edit times").performClick()
+        composeRule.onNodeWithText("Adjust sleep window").assertIsDisplayed()
+        composeRule.onNodeWithText("Save times").performClick()
     }
 
     private class FakeEmptyScreenEventDao : com.daylight.app.data.dao.ScreenEventDao {
@@ -724,5 +751,18 @@ class ComposeOnboardingAndThemeTest {
             val keep = if (preserveOnboarding) state.value.onboardingCompleted else false
             state.value = DaylightPreferences(onboardingCompleted = keep)
         }
+    }
+
+    private class FakeNoOpUsageRepository : com.daylight.app.data.repository.UsageRepository {
+        override fun observeDailyUsage(date: String) = flowOf(null)
+        override fun observeAllDailyUsage() = flowOf(emptyList<com.daylight.app.data.entities.DailyUsageEntity>())
+        override fun observeAllHourlyUsage() = flowOf(emptyList<HourlyUsageEntity>())
+        override fun observeHourlyUsage(date: String) = flowOf(emptyList<HourlyUsageEntity>())
+        override fun observeAppUsage(date: String) = flowOf(emptyList<com.daylight.app.data.entities.AppUsageEntity>())
+        override fun observeAppUsageSince(startDate: String) = flowOf(emptyList<com.daylight.app.data.entities.AppUsageEntity>())
+        override fun observePackageUsageRange(packageName: String, startDate: String, endDate: String) =
+            flowOf(emptyList<com.daylight.app.data.entities.AppUsageEntity>())
+        override fun observeDailyCount() = flowOf(0)
+        override suspend fun deleteAllUsageData() = Unit
     }
 }

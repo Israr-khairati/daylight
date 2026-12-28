@@ -30,9 +30,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.daylight.app.R
+import com.daylight.app.core.preferences.UserPreferencesRepository
 import com.daylight.app.core.utilities.TimeProvider
 import com.daylight.app.data.repository.SleepRepository
 import com.daylight.app.data.repository.UsageRepository
+import com.daylight.app.domain.insights.GoalStreaksSummary
 import com.daylight.app.domain.insights.InsightCategory
 import com.daylight.app.domain.insights.InsightItem
 import com.daylight.app.domain.insights.InsightsEngine
@@ -57,6 +59,9 @@ data class InsightsUiState(
     val recordedSleepCount: Int = 0,
     val recordedUsageDays: Int = 0,
     val insights: List<InsightItem> = emptyList(),
+    val streaks: GoalStreaksSummary = GoalStreaksSummary(),
+    val dailyScreenGoalMinutes: Int? = null,
+    val preferredSleepGoalMinutes: Int? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -64,6 +69,7 @@ data class InsightsUiState(
 class InsightsViewModel @Inject constructor(
     sleepRepository: SleepRepository,
     usageRepository: UsageRepository,
+    preferencesRepository: UserPreferencesRepository,
     private val packageMetadataResolver: PackageMetadataResolver,
     private val timeProvider: TimeProvider,
 ) : ViewModel() {
@@ -71,37 +77,72 @@ class InsightsViewModel @Inject constructor(
     private val insightsEngine = InsightsEngine()
     private val currentDateFlow = MutableStateFlow(timeProvider.todayDate())
 
+    private val recentSleepFlow = currentDateFlow.flatMapLatest { today ->
+        sleepRepository.observeActiveSince(today.minusDays(89).toString())
+    }
+    private val recentDailyFlow = currentDateFlow.flatMapLatest { today ->
+        usageRepository.observeDailyUsageSince(today.minusDays(89).toString())
+    }
+    private val recentHourlyFlow = currentDateFlow.flatMapLatest { today ->
+        usageRepository.observeHourlyUsageSince(today.minusDays(89).toString())
+    }
     private val recentAppsFlow = currentDateFlow.flatMapLatest { today ->
         usageRepository.observeAppUsageSince(today.minusDays(6).toString())
     }
 
-    val uiState: StateFlow<InsightsUiState> = combine(
+    private data class InsightsSourceBundle(
+        val today: java.time.LocalDate,
+        val sleepSessions: List<com.daylight.app.data.entities.SleepSessionEntity>,
+        val dailyUsages: List<com.daylight.app.data.entities.DailyUsageEntity>,
+        val hourlyUsages: List<com.daylight.app.data.entities.HourlyUsageEntity>,
+        val recentApps: List<com.daylight.app.data.entities.AppUsageEntity>,
+    )
+
+    private val bundleFlow = combine(
         currentDateFlow,
-        sleepRepository.observeAllActive(),
-        usageRepository.observeAllDailyUsage(),
-        usageRepository.observeAllHourlyUsage(),
+        recentSleepFlow,
+        recentDailyFlow,
+        recentHourlyFlow,
         recentAppsFlow,
     ) { today, sleepSessions, dailyUsages, hourlyUsages, recentApps ->
-        val topAppPair = recentApps
+        InsightsSourceBundle(today, sleepSessions, dailyUsages, hourlyUsages, recentApps)
+    }
+
+    val uiState: StateFlow<InsightsUiState> = combine(
+        bundleFlow,
+        preferencesRepository.preferencesFlow,
+    ) { bundle, prefs ->
+        val topAppPair = bundle.recentApps
             .groupBy { it.packageName }
             .mapValues { (_, rows) -> rows.sumOf { it.foregroundMinutes } }
             .maxByOrNull { it.value }
         val topAppName = topAppPair?.key?.let { packageMetadataResolver.resolve(it).displayName }
 
         val items = insightsEngine.generateInsights(
-            sleepSessions = sleepSessions,
-            dailyUsages = dailyUsages,
-            hourlyUsages = hourlyUsages,
+            sleepSessions = bundle.sleepSessions,
+            dailyUsages = bundle.dailyUsages,
+            hourlyUsages = bundle.hourlyUsages,
             topWeeklyAppName = topAppName,
             topWeeklyAppMinutes = topAppPair?.value,
-            today = today,
+            today = bundle.today,
             zoneId = timeProvider.zoneId(),
+            resolveAppName = { pkg -> packageMetadataResolver.resolve(pkg).displayName },
+        )
+        val streaks = insightsEngine.computeGoalStreaks(
+            dailyUsages = bundle.dailyUsages,
+            sleepSessions = bundle.sleepSessions,
+            dailyScreenGoalMinutes = prefs.dailyScreenTimeGoalMinutes,
+            sleepGoalMinutes = prefs.preferredSleepGoalMinutes,
+            today = bundle.today,
         )
 
         InsightsUiState(
-            recordedSleepCount = sleepSessions.size,
-            recordedUsageDays = dailyUsages.size,
+            recordedSleepCount = bundle.sleepSessions.size,
+            recordedUsageDays = bundle.dailyUsages.size,
             insights = items,
+            streaks = streaks,
+            dailyScreenGoalMinutes = prefs.dailyScreenTimeGoalMinutes,
+            preferredSleepGoalMinutes = prefs.preferredSleepGoalMinutes,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -173,7 +214,50 @@ fun InsightsScreen(
             }
         }
 
-        if (available.isNotEmpty()) {
+            if (uiState.dailyScreenGoalMinutes != null || uiState.preferredSleepGoalMinutes != null) {
+                item {
+                    DaylightGroupedSection {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.streaks_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.textPrimary,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (uiState.dailyScreenGoalMinutes != null) {
+                                    Text(
+                                        text = pluralStringResource(
+                                            R.plurals.streaks_screen_goal_days,
+                                            uiState.streaks.screenGoalStreakDays,
+                                            uiState.streaks.screenGoalStreakDays,
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.primaryAccent,
+                                    )
+                                }
+                                if (uiState.preferredSleepGoalMinutes != null) {
+                                    Text(
+                                        text = pluralStringResource(
+                                            R.plurals.streaks_sleep_goal_nights,
+                                            uiState.streaks.sleepGoalStreakNights,
+                                            uiState.streaks.sleepGoalStreakNights,
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.sleepAccent,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (available.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DaylightSectionHeader(title = stringResource(R.string.insights_current_observations))

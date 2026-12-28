@@ -75,6 +75,7 @@ import com.daylight.app.ui.components.DaylightCard
 import com.daylight.app.ui.components.DaylightDivider
 import com.daylight.app.ui.components.DaylightGroupedSection
 import com.daylight.app.ui.components.DaylightHeroCard
+import com.daylight.app.ui.components.DaylightPill
 import com.daylight.app.ui.components.DaylightKeyValueRow
 import com.daylight.app.ui.components.DaylightScreenBackground
 import com.daylight.app.ui.components.DaylightSectionHeader
@@ -237,6 +238,37 @@ fun HomeScreen(
                         onOpenUsageSettings = { context.startActivity(viewModel.usageAccessIntent()) },
                         onOpenAppInfo = { context.startActivity(viewModel.appDetailsIntent()) },
                     )
+                }
+            }
+
+            if (uiState.goalStreaks.screenGoalStreakDays > 0 || uiState.goalStreaks.sleepGoalStreakNights > 0) {
+                item {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (uiState.goalStreaks.screenGoalStreakDays > 0) {
+                            DaylightPill(
+                                text = pluralStringResource(
+                                    R.plurals.streaks_screen_goal_days,
+                                    uiState.goalStreaks.screenGoalStreakDays,
+                                    uiState.goalStreaks.screenGoalStreakDays,
+                                ),
+                                tint = colors.primaryAccent,
+                            )
+                        }
+                        if (uiState.goalStreaks.sleepGoalStreakNights > 0) {
+                            DaylightPill(
+                                text = pluralStringResource(
+                                    R.plurals.streaks_sleep_goal_nights,
+                                    uiState.goalStreaks.sleepGoalStreakNights,
+                                    uiState.goalStreaks.sleepGoalStreakNights,
+                                ),
+                                tint = colors.sleepAccent,
+                            )
+                        }
+                    }
                 }
             }
 

@@ -19,6 +19,9 @@ import com.daylight.app.data.entities.PersonalNoteEntity
 import com.daylight.app.data.entities.ScreenEventEntity
 import com.daylight.app.data.entities.SleepSessionEntity
 
+import com.daylight.app.data.dao.AppLimitDao
+import com.daylight.app.data.entities.AppLimitEntity
+
 @Database(
     entities = [
         SleepSessionEntity::class,
@@ -29,8 +32,9 @@ import com.daylight.app.data.entities.SleepSessionEntity
         BatterySampleEntity::class,
         PersonalNoteEntity::class,
         DiagnosticLogEntity::class,
+        AppLimitEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class DaylightDatabase : RoomDatabase() {
@@ -42,6 +46,7 @@ abstract class DaylightDatabase : RoomDatabase() {
     abstract fun batterySampleDao(): BatterySampleDao
     abstract fun personalNoteDao(): PersonalNoteDao
     abstract fun diagnosticLogDao(): DiagnosticLogDao
+    abstract fun appLimitDao(): AppLimitDao
 
     companion object {
         const val DATABASE_NAME = "daylight.db"

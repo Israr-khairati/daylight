@@ -1,9 +1,9 @@
-# Daylight — Final APK Permission Audit (v1.0.8)
+# Daylight — Final APK Permission Audit (v1.0.9)
 
 **Tooling:** `/opt/android-sdk/build-tools/35.0.0/aapt2` & `apksigner`  
-**Debug APK:** `app/build/outputs/apk/debug/app-debug.apk` (`60 MB`, `com.daylight.app.debug`)  
-**Release APK:** `Daylight-v1.0.8-release.apk` (`3.3 MB`, `com.daylight.app`, `versionCode 11`, CI APK Signature Scheme v2 verified)  
-**AndroidTest APK:** `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` (`2.5 MB`)
+**Debug APK:** `app/build/outputs/apk/debug/app-debug.apk` (`62,964,520` bytes / `60 MB`, `com.daylight.app.debug`)  
+**Release APK:** `Daylight-v1.0.9-release.apk` (`3,471,802` bytes / `3.3 MB`, `com.daylight.app`, `versionCode 12`, `apksigner` SHA-256 `7d696dc5...92e` verified)  
+**AndroidTest APK:** `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` (`2,575,613` bytes / `2.5 MB`)
 
 ## Permissions Observed in Final Release APK (`aapt2 dump permissions`)
 
@@ -21,4 +21,9 @@
 - `android.permission.ACCESS_NETWORK_STATE` — **ABSENT** (stripped with `tools:node="remove"`)
 - `android.permission.ACCESS_WIFI_STATE` — **ABSENT**
 - `android.permission.QUERY_ALL_PACKAGES` — **ABSENT**
+- `android.permission.SCHEDULE_EXACT_ALARM`, `android.permission.USE_EXACT_ALARM` — **ABSENT** (optional bedtime reminder uses permission-free `AlarmManager.setWindow`)
 - `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `RECORD_AUDIO`, `CAMERA`, `READ_CONTACTS`, `READ_SMS` — **ABSENT**
+
+## Added Manifest Receivers (`v1.0.9`)
+- `BedtimeAlarmReceiver` — `android:exported="false"` (internal alarm delivery only)
+- `DaylightWidgetProvider` — `android:exported="true"` with `android.appwidget.action.APPWIDGET_UPDATE` (standard Android home screen widget contract, `android.permission` networkless)

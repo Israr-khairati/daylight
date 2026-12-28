@@ -129,6 +129,9 @@ class SleepSyncAndWorkerTest {
             },
             preferencesRepository = prefs,
             dailyUsageDao = database.dailyUsageDao(),
+            appUsageDao = database.appUsageDao(),
+            appLimitDao = database.appLimitDao(),
+            packageMetadataResolver = com.daylight.app.system.usage.AndroidPackageMetadataResolver(context),
             timeProvider = timeProvider,
             notificationHelper = LocalNotificationHelper(context),
         )
@@ -387,5 +390,132 @@ class SleepSyncAndWorkerTest {
         assertTrue(statusAfterDisable.isWorkManagerAvailable)
         assertEquals(false, statusAfterDisable.isPeriodicSyncScheduled)
         assertEquals("Disabled (Foreground only)", statusAfterDisable.stateLabel)
+    }
+
+    @Test
+    fun sleepSyncEngine_capturesPreSleepAppAndMorningPickupExcludingLauncher() = runTest {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val sleepStart = ZonedDateTime.of(2026, 12, 22, 23, 30, 0, 0, zone).toInstant().toEpochMilli()
+        val wakeEnd = ZonedDateTime.of(2026, 12, 23, 7, 10, 0, 0, zone).toInstant().toEpochMilli()
+        val launcherPkg = "com.oppo.launcher"
+
+        val prefs = DataStoreUserPreferencesRepository(
+            PreferenceDataStoreFactory.create {
+                context.filesDir.resolve("habit_test_${System.nanoTime()}.preferences_pb")
+            },
+        )
+        val source = object : UsageEventsDataSource {
+            override fun queryEvents(beginTimeMillis: Long, endTimeMillis: Long) =
+                UsageEventsQueryResult.Success(
+                    events = listOf(
+                        RawUsageEvent(sleepStart - 15L * 60_000L, UsageEventTypes.ACTIVITY_RESUMED, "com.example.youtube"),
+                        RawUsageEvent(sleepStart - 2L * 60_000L, UsageEventTypes.ACTIVITY_RESUMED, launcherPkg),
+                        RawUsageEvent(sleepStart, UsageEventTypes.SCREEN_NON_INTERACTIVE, "android"),
+                        RawUsageEvent(wakeEnd, UsageEventTypes.SCREEN_INTERACTIVE, "android"),
+                        RawUsageEvent(wakeEnd + 2L * 60_000L, UsageEventTypes.ACTIVITY_RESUMED, launcherPkg),
+                        RawUsageEvent(wakeEnd + 14L * 60_000L, UsageEventTypes.ACTIVITY_RESUMED, "com.example.whatsapp"),
+                    ),
+                    queriedFromMillis = beginTimeMillis,
+                    queriedToMillis = endTimeMillis,
+                )
+
+            override fun resolveDefaultLauncherPackage(): String = launcherPkg
+        }
+        val sleepRepo = RoomSleepRepository(database.sleepSessionDao(), timeProvider)
+        val diagRepo = RoomDiagnosticRepository(database.diagnosticLogDao())
+        val usageSync = UsageSyncEngine(
+            database, database.screenEventDao(), database.dailyUsageDao(), database.hourlyUsageDao(),
+            database.appUsageDao(), source, prefs, diagRepo, timeProvider,
+        )
+        val batteryProvider = object : BatteryStatusProvider {
+            override fun currentSnapshot() = BatterySnapshot(78, false)
+        }
+        val sleepSync = SleepSyncEngine(
+            database, database.screenEventDao(), database.sleepSessionDao(),
+            database.batterySampleDao(), sleepRepo, batteryProvider, timeProvider,
+        )
+        val notifEval = NotificationEvaluator(
+            object : PermissionChecker {
+                override fun currentState() = DaylightPermissionState()
+                override fun hasUsageAccess() = true
+                override fun hasNotificationPermission() = false
+                override fun createUsageAccessSettingsIntent() = android.content.Intent()
+                override fun createAppDetailsSettingsIntent() = android.content.Intent()
+            },
+            prefs, database.dailyUsageDao(), database.appUsageDao(), database.appLimitDao(),
+            com.daylight.app.system.usage.AndroidPackageMetadataResolver(context), timeProvider, LocalNotificationHelper(context),
+        )
+        val coordinator = DaylightReconciliationCoordinator(
+            usageSync, sleepSync, database.screenEventDao(), database.batterySampleDao(),
+            com.daylight.app.system.battery.BatteryCheckpointTracker(database.batterySampleDao(), batteryProvider, timeProvider),
+            prefs, notifEval, timeProvider,
+        )
+
+        coordinator.runFullReconciliation(force = true, workerName = "HabitSync")
+        val session = sleepRepo.observeAllActive().first().single()
+        assertEquals("com.example.youtube", session.lastPreSleepAppPackage)
+        assertEquals("com.example.whatsapp", session.firstPostWakeAppPackage)
+        assertEquals(14, session.morningPickupDelayMinutes)
+
+        // Manual time edit preserves enclosed awake segment and prevents auto overwrite
+        val updated = sleepRepo.updateManualSleepTimes(
+            id = session.id,
+            newStartMillis = sleepStart - 15L * 60_000L,
+            newEndMillis = wakeEnd + 15L * 60_000L,
+        )
+        assertTrue(updated)
+        val manual = sleepRepo.observeAllActive().first().single()
+        assertTrue(manual.isManuallyEdited)
+        assertEquals(490, manual.durationMinutes)
+
+        coordinator.runFullReconciliation(force = true, workerName = "PostEditSync")
+        val postSync = sleepRepo.observeAllActive().first().single()
+        assertEquals(sleepStart - 15L * 60_000L, postSync.startTime)
+        assertEquals(wakeEnd + 15L * 60_000L, postSync.endTime)
+    }
+
+    @Test
+    fun notificationEvaluator_triggersPerAppDailyLimitAlertOncePerDay() = runTest {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val prefs = DataStoreUserPreferencesRepository(
+            PreferenceDataStoreFactory.create {
+                context.filesDir.resolve("limit_notif_${System.nanoTime()}.preferences_pb")
+            },
+        )
+        prefs.setNotificationsEnabled(true)
+        val todayKey = timeProvider.todayDate().toString()
+        database.appLimitDao().upsert(
+            com.daylight.app.data.entities.AppLimitEntity("com.example.video", 30, nowMillis),
+        )
+        database.appUsageDao().upsertAll(
+            listOf(com.daylight.app.data.entities.AppUsageEntity(date = todayKey, packageName = "com.example.video", foregroundMinutes = 45)),
+        )
+        val helper = LocalNotificationHelper(context)
+        val evaluator = NotificationEvaluator(
+            permissionChecker = object : PermissionChecker {
+                override fun currentState() = DaylightPermissionState(hasUsageAccess = true, hasNotificationPermission = true)
+                override fun hasUsageAccess() = true
+                override fun hasNotificationPermission() = true
+                override fun createUsageAccessSettingsIntent() = android.content.Intent()
+                override fun createAppDetailsSettingsIntent() = android.content.Intent()
+            },
+            preferencesRepository = prefs,
+            dailyUsageDao = database.dailyUsageDao(),
+            appUsageDao = database.appUsageDao(),
+            appLimitDao = database.appLimitDao(),
+            packageMetadataResolver = com.daylight.app.system.usage.AndroidPackageMetadataResolver(context),
+            timeProvider = timeProvider,
+            notificationHelper = helper,
+        )
+
+        evaluator.evaluateAndNotify()
+        assertTrue(helper.wasAppLimitNotified(todayKey, "com.example.video"))
+        val shadowManager = org.robolectric.Shadows.shadowOf(
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager,
+        )
+        assertEquals(1, shadowManager.allNotifications.size)
+        // Second pass on same date must not duplicate alert
+        evaluator.evaluateAndNotify()
+        assertEquals(1, shadowManager.allNotifications.size)
     }
 }

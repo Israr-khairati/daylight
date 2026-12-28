@@ -137,7 +137,13 @@ class HomeViewModelMidnightTest {
         }
         val diagRepo = RoomDiagnosticRepository(database.diagnosticLogDao())
         val sleepRepo = RoomSleepRepository(database.sleepSessionDao(), mutableTimeProvider)
-        val usageRepo = RoomUsageRepository(database.dailyUsageDao(), database.hourlyUsageDao(), database.appUsageDao())
+        val usageRepo = RoomUsageRepository(
+            database.dailyUsageDao(),
+            database.hourlyUsageDao(),
+            database.appUsageDao(),
+            database.appLimitDao(),
+            mutableTimeProvider,
+        )
         val noteRepo = RoomPersonalNoteRepository(database.personalNoteDao(), mutableTimeProvider)
         val emptySource = object : UsageEventsDataSource {
             override fun queryEvents(beginTimeMillis: Long, endTimeMillis: Long) = UsageEventsQueryResult.PermissionDenied
@@ -180,6 +186,9 @@ class HomeViewModelMidnightTest {
                 permissionChecker,
                 prefs,
                 database.dailyUsageDao(),
+                database.appUsageDao(),
+                database.appLimitDao(),
+                AndroidPackageMetadataResolver(context),
                 mutableTimeProvider,
                 LocalNotificationHelper(context),
             ),

@@ -37,9 +37,17 @@ class AndroidPackageMetadataResolver @Inject constructor(
 ) : PackageMetadataResolver {
 
     private val packageManager: PackageManager = context.packageManager
+    private val cacheLock = Any()
+    private val metadataCache = object : LinkedHashMap<String, AppMetadata>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AppMetadata>?): Boolean =
+            size > MAX_CACHE_ENTRIES
+    }
 
     override fun resolve(packageName: String): AppMetadata {
-        return try {
+        synchronized(cacheLock) {
+            metadataCache[packageName]?.let { return it }
+        }
+        val resolved = try {
             val appInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 packageManager.getApplicationInfo(
                     packageName,
@@ -62,6 +70,16 @@ class AndroidPackageMetadataResolver @Inject constructor(
             fallbackMetadata(packageName)
         } catch (_: SecurityException) {
             fallbackMetadata(packageName)
+        }
+        synchronized(cacheLock) {
+            metadataCache[packageName] = resolved
+        }
+        return resolved
+    }
+
+    fun clearCache() {
+        synchronized(cacheLock) {
+            metadataCache.clear()
         }
     }
 
@@ -88,6 +106,8 @@ class AndroidPackageMetadataResolver @Inject constructor(
         )
 
     companion object {
+        private const val MAX_CACHE_ENTRIES = 128
+
         fun formatFallbackName(packageName: String): String {
             val candidate = packageName.substringAfterLast('.').ifBlank { packageName }
             return candidate.replace('_', ' ').replaceFirstChar { ch ->

@@ -258,8 +258,10 @@ fun ApplicationUsageRow(
     percentageOfRecordedApps: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    dailyLimitMinutes: Int? = null,
 ) {
     val colors = LocalDaylightColors.current
+    val isOverLimit = dailyLimitMinutes != null && foregroundMinutes > dailyLimitMinutes
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -293,7 +295,29 @@ fun ApplicationUsageRow(
                 Text(
                     text = DaylightFormatters.formatDuration(foregroundMinutes),
                     style = MaterialTheme.typography.titleSmall,
-                    color = colors.textPrimary,
+                    color = if (isOverLimit) colors.warning else colors.textPrimary,
+                )
+            }
+            if (dailyLimitMinutes != null) {
+                Spacer(modifier = Modifier.height(2.dp))
+                val limitText = if (isOverLimit) {
+                    stringResource(
+                        R.string.usage_app_limit_exceeded,
+                        DaylightFormatters.formatDuration(foregroundMinutes),
+                        DaylightFormatters.formatDuration(dailyLimitMinutes),
+                    )
+                } else {
+                    val left = (dailyLimitMinutes - foregroundMinutes).coerceAtLeast(0)
+                    "${stringResource(R.string.usage_app_limit_value, DaylightFormatters.formatDuration(dailyLimitMinutes))} · ${
+                        stringResource(R.string.usage_app_limit_left, DaylightFormatters.formatDuration(left))
+                    }"
+                }
+                Text(
+                    text = limitText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isOverLimit) colors.warning else colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -303,7 +327,11 @@ fun ApplicationUsageRow(
             ) {
                 DaylightProgressIndicator(
                     progress = percentageOfRecordedApps / 100f,
-                    color = if (colors.isDark) colors.primaryAccent else colors.buttonPrimaryContainer,
+                    color = when {
+                        isOverLimit -> colors.warning
+                        colors.isDark -> colors.primaryAccent
+                        else -> colors.buttonPrimaryContainer
+                    },
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(modifier = Modifier.width(10.dp))

@@ -21,6 +21,15 @@ interface SleepSessionDao {
     @Query(
         """
         SELECT * FROM sleep_sessions
+        WHERE isDeleted = 0 AND wakeDate >= :startDate
+        ORDER BY endTime DESC
+        """,
+    )
+    fun observeActiveSince(startDate: String): Flow<List<SleepSessionEntity>>
+
+    @Query(
+        """
+        SELECT * FROM sleep_sessions
         WHERE isDeleted = 0 AND sessionType = :sessionType
         ORDER BY endTime DESC
         LIMIT 1

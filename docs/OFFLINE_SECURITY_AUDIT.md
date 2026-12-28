@@ -1,13 +1,13 @@
-# Daylight — Offline Security Audit (v1.0.8)
+# Daylight — Offline Security Audit (v1.0.9)
 
 ## Audit Scope
-Static manifest, dependency classpath, code-level network capability, storage recovery, backup exposure, diagnostic sanitization, and data export audit on `Daylight-v1.0.8-release.apk` (`versionCode 11`, `versionName 1.0.8`).
+Static manifest, dependency classpath, code-level network capability, storage recovery, backup exposure, diagnostic sanitization, and data export audit on `Daylight-v1.0.9-release.apk` (`versionCode 12`, `versionName 1.0.9`).
 
 ## Findings
 
 | Check | Status | Verification Evidence |
 | --- | --- | --- |
-| **`android.permission.INTERNET`** | **PASS (Absent)** | Confirmed absent via `aapt2 dump permissions` on `app-debug.apk` and `Daylight-v1.0.8-release.apk`, merged manifest inspection, `OfflineManifestAndWorkManagerTest`, and `DaylightDeviceInstrumentationTest`. |
+| **`android.permission.INTERNET`** | **PASS (Absent)** | Confirmed absent via `aapt2 dump permissions` on `app-debug.apk` and `Daylight-v1.0.9-release.apk`, merged manifest inspection, `OfflineManifestAndWorkManagerTest`, and `DaylightDeviceInstrumentationTest`. |
 | **`android.permission.ACCESS_NETWORK_STATE`** | **PASS (Stripped)** | Transitive permission from `androidx.work:work-runtime-ktx` stripped via `tools:node="remove"` in `AndroidManifest.xml`; confirmed absent via `aapt2` and Robolectric test. |
 | **`android.permission.ACCESS_WIFI_STATE`** | **PASS (Absent)** | Confirmed absent in merged manifest and both APKs. |
 | **`QUERY_ALL_PACKAGES`** | **PASS (Absent)** | Replaced with launcher-scoped `<queries>` (`ACTION_MAIN` + `CATEGORY_LAUNCHER`). |
@@ -15,7 +15,7 @@ Static manifest, dependency classpath, code-level network capability, storage re
 | **Cloud / Device Auto Backups** | **PASS (Disabled)** | `android:allowBackup="false"`, `fullBackupContent="@xml/backup_rules_empty"`, and `dataExtractionRules="@xml/data_extraction_rules_empty"` prevent Android backup extraction. |
 | **Remote Fonts / Images / Assets** | **PASS (Local only)** | System typography + bundled XML adaptive/monochrome icon vectors + Compose `Canvas` charts + Android `PdfDocument`; zero network asset loaders. |
 | **DataStore Corruption Recovery** | **PASS** | Configured `ReplaceFileCorruptionHandler { emptyPreferences() }` on `daylight_preferences`, verified against corrupt bytes for both read and write paths. |
-| **Local Data Export & JSON Backup** | **PASS** | CSV, PDF & JSON backup/restore run only on explicit user action via Storage Access Framework (`CreateDocument` / `OpenDocument`); CSV neutralizes formula prefixes (`=`, `+`, `-`, `@`, `\t`), PDF wraps lines cleanly (`500`-row cap + CSV notice), and JSON restore enforces `10 MB` cap, `formatVersion = 1`, field sanitization, `@Transaction` idempotency, and deleted-session tombstone preservation. |
+| **Local Data Export & JSON Backup** | **PASS** | CSV, PDF & JSON backup/restore run only on explicit user action via Storage Access Framework (`CreateDocument` / `OpenDocument`); CSV neutralizes formula prefixes (`=`, `+`, `-`, `@`, `\t`), PDF supports `Last 7 days` / `Last 30 days` / `All history` filtering with clean wrapping (`500`-row cap + CSV notice), and JSON restore enforces `10 MB` cap, `formatVersion = 1`, field sanitization (including `appLimits` and sleep habit fields), `@Transaction` idempotency, and deleted-session tombstone preservation. |
 | **Diagnostic Error Sanitization** | **PASS** | `UsageSyncEngine` maps internal exceptions to bounded categories (`UsageSyncEngineTest`), preventing system path or stack leakage in diagnostic logs and UI. |
 
 ## Pending Physical Device Check

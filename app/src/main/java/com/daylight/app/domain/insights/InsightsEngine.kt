@@ -28,6 +28,11 @@ data class InsightItem(
 
 enum class InsightCategory { SLEEP, WELLBEING, ROUTINE }
 
+data class GoalStreaksSummary(
+    val screenGoalStreakDays: Int = 0,
+    val sleepGoalStreakNights: Int = 0,
+)
+
 data class SleepStatsSummary(
     val averageDurationMinutes: Int? = null,
     val averageBedtimeMinutes: Int? = null,
@@ -101,6 +106,66 @@ class InsightsEngine {
         )
     }
 
+    fun computeGoalStreaks(
+        dailyUsages: List<DailyUsageEntity>,
+        sleepSessions: List<SleepSessionEntity>,
+        dailyScreenGoalMinutes: Int?,
+        sleepGoalMinutes: Int?,
+        today: LocalDate,
+    ): GoalStreaksSummary {
+        val screenStreak = if (dailyScreenGoalMinutes != null && dailyScreenGoalMinutes > 0) {
+            val byDate = dailyUsages.mapNotNull { day ->
+                runCatching { LocalDate.parse(day.date) }.getOrNull()?.let { it to day }
+            }.toMap()
+            val startAnchor = if (byDate.containsKey(today)) today else today.minusDays(1)
+            var count = 0
+            var cursor = startAnchor
+            while (count < 365) {
+                val usage = byDate[cursor] ?: break
+                if (usage.screenOnMinutes <= dailyScreenGoalMinutes) {
+                    count++
+                    cursor = cursor.minusDays(1)
+                } else {
+                    break
+                }
+            }
+            count
+        } else {
+            0
+        }
+
+        val sleepStreak = if (sleepGoalMinutes != null && sleepGoalMinutes > 0) {
+            val primaryByDate = sleepSessions
+                .asSequence()
+                .filter { !it.isDeleted && it.sessionType == SleepSessionType.PRIMARY_SLEEP.storageValue }
+                .groupBy { runCatching { LocalDate.parse(it.wakeDate) }.getOrNull() }
+                .mapNotNull { (date, rows) ->
+                    date?.let { it to rows.maxOf { r -> r.durationMinutes } }
+                }
+                .toMap()
+            val startAnchor = if (primaryByDate.containsKey(today)) today else today.minusDays(1)
+            var count = 0
+            var cursor = startAnchor
+            while (count < 365) {
+                val slept = primaryByDate[cursor] ?: break
+                if (slept >= sleepGoalMinutes) {
+                    count++
+                    cursor = cursor.minusDays(1)
+                } else {
+                    break
+                }
+            }
+            count
+        } else {
+            0
+        }
+
+        return GoalStreaksSummary(
+            screenGoalStreakDays = screenStreak,
+            sleepGoalStreakNights = sleepStreak,
+        )
+    }
+
     fun generateInsights(
         sleepSessions: List<SleepSessionEntity>,
         dailyUsages: List<DailyUsageEntity>,
@@ -109,6 +174,7 @@ class InsightsEngine {
         topWeeklyAppMinutes: Int?,
         today: LocalDate,
         zoneId: ZoneId,
+        resolveAppName: (String) -> String = { it },
     ): List<InsightItem> {
         val items = mutableListOf<InsightItem>()
         val sleepStats = computeSleepSummary(sleepSessions, today, zoneId)
@@ -273,7 +339,84 @@ class InsightsEngine {
             items += insufficient("routine_monthly", InsightCategory.ROUTINE, "Monthly Wellbeing Snapshot")
         }
 
+        items += buildMorningPickupInsight(sleepSessions, today, resolveAppName)
+        items += buildPreSleepAppInsight(sleepSessions, today, resolveAppName)
         return items
+    }
+
+    private fun buildPreSleepAppInsight(
+        sleepSessions: List<SleepSessionEntity>,
+        today: LocalDate,
+        resolveAppName: (String) -> String,
+    ): InsightItem {
+        val recentCutoff = today.minusDays(13).toString()
+        val withPreSleepApp = sleepSessions.filter {
+            !it.isDeleted &&
+                it.sessionType == SleepSessionType.PRIMARY_SLEEP.storageValue &&
+                it.wakeDate >= recentCutoff &&
+                !it.lastPreSleepAppPackage.isNullOrBlank()
+        }
+        if (withPreSleepApp.size < 3) {
+            return InsightItem(
+                id = "wellbeing_presleep_app",
+                category = InsightCategory.WELLBEING,
+                title = "Last app before bed",
+                headlineValue = "Needs more nights",
+                detail = INSUFFICIENT_DATA_MESSAGE,
+                isAvailable = false,
+            )
+        }
+        val counts = withPreSleepApp.groupingBy { it.lastPreSleepAppPackage!! }.eachCount()
+        val (topPkg, topCount) = counts.maxBy { it.value }
+        val appName = resolveAppName(topPkg)
+        return InsightItem(
+            id = "wellbeing_presleep_app",
+            category = InsightCategory.WELLBEING,
+            title = "Last app before bed",
+            headlineValue = appName,
+            detail = "Most common final app within 45m before sleeping ($topCount of ${withPreSleepApp.size} recent nights).",
+            isAvailable = true,
+        )
+    }
+
+    private fun buildMorningPickupInsight(
+        sleepSessions: List<SleepSessionEntity>,
+        today: LocalDate,
+        resolveAppName: (String) -> String,
+    ): InsightItem {
+        val recentCutoff = today.minusDays(13).toString()
+        val withDelay = sleepSessions.filter {
+            !it.isDeleted &&
+                it.sessionType == SleepSessionType.PRIMARY_SLEEP.storageValue &&
+                it.wakeDate >= recentCutoff &&
+                it.morningPickupDelayMinutes != null
+        }
+        if (withDelay.size < 3) {
+            return InsightItem(
+                id = "sleep_morning_pickup",
+                category = InsightCategory.SLEEP,
+                title = "Morning first pickup",
+                headlineValue = "Needs more mornings",
+                detail = INSUFFICIENT_DATA_MESSAGE,
+                isAvailable = false,
+            )
+        }
+        val avgDelay = (withDelay.sumOf { it.morningPickupDelayMinutes!! }.toDouble() / withDelay.size).toInt()
+        val topMorningPkg = withDelay
+            .mapNotNull { it.firstPostWakeAppPackage }
+            .groupingBy { it }
+            .eachCount()
+            .maxByOrNull { it.value }
+            ?.key
+        val appNote = topMorningPkg?.let { " First opened: ${resolveAppName(it)}." } ?: ""
+        return InsightItem(
+            id = "sleep_morning_pickup",
+            category = InsightCategory.SLEEP,
+            title = "Morning first pickup",
+            headlineValue = "${avgDelay}m wait",
+            detail = "Average delay from waking to first unlocked app across ${withDelay.size} recent mornings.$appNote",
+            isAvailable = true,
+        )
     }
 
     private fun insufficient(id: String, category: InsightCategory, title: String): InsightItem =

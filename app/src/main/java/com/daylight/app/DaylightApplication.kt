@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.daylight.app.core.preferences.UserPreferencesRepository
+import com.daylight.app.system.notifications.BedtimeAlarmScheduler
 import com.daylight.app.system.notifications.LocalNotificationHelper
 import com.daylight.app.workers.DaylightWorkScheduler
 import dagger.hilt.android.HiltAndroidApp
@@ -23,6 +24,9 @@ class DaylightApplication : Application(), Configuration.Provider {
 
     @Inject
     lateinit var localNotificationHelper: LocalNotificationHelper
+
+    @Inject
+    lateinit var bedtimeAlarmScheduler: BedtimeAlarmScheduler
 
     @Inject
     lateinit var workScheduler: DaylightWorkScheduler
@@ -45,9 +49,13 @@ class DaylightApplication : Application(), Configuration.Provider {
         super.onCreate()
         localNotificationHelper.ensureChannelsCreated()
         startupWorkSyncJob = applicationScope.launch {
-            val enabled = runCatching {
-                preferencesRepository.preferencesFlow.first().backgroundSyncEnabled
-            }.getOrDefault(false)
+            val prefs = runCatching {
+                preferencesRepository.preferencesFlow.first()
+            }.getOrNull()
+            if (prefs != null) {
+                bedtimeAlarmScheduler.syncBedtimeAlarm(prefs)
+            }
+            val enabled = prefs?.backgroundSyncEnabled ?: false
             if (enabled) {
                 workScheduler.ensurePeriodicSyncScheduled()
             } else {

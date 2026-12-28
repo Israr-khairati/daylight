@@ -321,6 +321,59 @@ fun GoalsScreen(
                     }
                 }
             }
+
+            item {
+                DaylightCard {
+                    Text(
+                        text = stringResource(R.string.settings_app_limits_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    if (uiState.appLimits.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.settings_app_limits_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            uiState.appLimits.forEachIndexed { idx, (limit, meta) ->
+                                if (idx > 0) DaylightDivider()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = meta.displayName,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colors.textPrimary,
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                R.string.usage_app_limit_value,
+                                                DaylightFormatters.formatDuration(limit.dailyLimitMinutes),
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textSecondary,
+                                        )
+                                    }
+                                    IconButton(onClick = { viewModel.removeAppLimit(limit.packageName) }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = stringResource(R.string.settings_app_limit_remove_cd),
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -540,7 +593,13 @@ fun NotificationsScreen(
                     if (uiState.preferences.notificationsEnabled && !uiState.preferences.backgroundSyncEnabled) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = stringResource(R.string.settings_reminders_bg_note),
+                            text = stringResource(
+                                if (uiState.preferences.sleepReminderEnabled) {
+                                    R.string.settings_bedtime_alarm_note
+                                } else {
+                                    R.string.settings_reminders_bg_note
+                                },
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary,
                         )

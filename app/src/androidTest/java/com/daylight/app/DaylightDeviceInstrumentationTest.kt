@@ -93,12 +93,19 @@ class DaylightDeviceInstrumentationTest {
         assertTrue(sleepRepo.upsertIfNotSuppressed(session))
         val inserted = sleepRepo.observeAllActive().first().single()
 
+        val exporterPrefs = com.daylight.app.core.preferences.DataStoreUserPreferencesRepository(
+            androidx.datastore.preferences.core.PreferenceDataStoreFactory.create {
+                context.filesDir.resolve("inst_export_${System.nanoTime()}.preferences_pb")
+            },
+        )
         val exporter = LocalDataExporter(
             context = context,
             sleepSessionDao = database.sleepSessionDao(),
             dailyUsageDao = database.dailyUsageDao(),
             appUsageDao = database.appUsageDao(),
             personalNoteDao = database.personalNoteDao(),
+            hourlyUsageDao = database.hourlyUsageDao(),
+            preferencesRepository = exporterPrefs,
             packageMetadataResolver = AndroidPackageMetadataResolver(context),
             timeProvider = timeProvider,
         )

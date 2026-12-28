@@ -12,6 +12,9 @@ interface HourlyUsageDao {
     @Query("SELECT * FROM hourly_usage ORDER BY date DESC, hourOfDay ASC")
     fun observeAll(): Flow<List<HourlyUsageEntity>>
 
+    @Query("SELECT * FROM hourly_usage WHERE date >= :startDate ORDER BY date DESC, hourOfDay ASC")
+    fun observeSince(startDate: String): Flow<List<HourlyUsageEntity>>
+
     @Query("SELECT * FROM hourly_usage WHERE date = :date ORDER BY hourOfDay ASC")
     fun observeByDate(date: String): Flow<List<HourlyUsageEntity>>
 

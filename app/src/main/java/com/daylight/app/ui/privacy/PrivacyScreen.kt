@@ -45,8 +45,10 @@ import com.daylight.app.core.preferences.UserPreferencesRepository
 import com.daylight.app.core.utilities.TimeProvider
 import com.daylight.app.data.repository.DataManagementRepository
 import com.daylight.app.data.repository.LocalDataSummary
+import com.daylight.app.domain.export.ExportRange
 import com.daylight.app.domain.export.LocalBackupManager
 import com.daylight.app.domain.export.LocalDataExporter
+import androidx.compose.material3.FilterChip
 import com.daylight.app.ui.components.DaylightCard
 import com.daylight.app.ui.components.DaylightDivider
 import com.daylight.app.ui.components.DaylightGroupedSection
@@ -69,6 +71,7 @@ data class PrivacyUiState(
     val summary: LocalDataSummary = LocalDataSummary(),
     val preferences: DaylightPreferences = DaylightPreferences(),
     val confirmClearAllOpen: Boolean = false,
+    val exportRange: ExportRange = ExportRange.LAST_30_DAYS,
     val exportStatusMessage: String? = null,
     val suggestedExportDate: String = "",
 )
@@ -85,20 +88,37 @@ class PrivacyViewModel @Inject constructor(
 
     private val permissionFlow = MutableStateFlow(permissionChecker.currentState())
     private val confirmClearFlow = MutableStateFlow(false)
+    private val exportRangeFlow = MutableStateFlow(ExportRange.LAST_30_DAYS)
     private val exportStatusFlow = MutableStateFlow<String?>(null)
 
-    val uiState: StateFlow<PrivacyUiState> = combine(
+    private data class PrivacyStatusBundle(
+        val permissionState: DaylightPermissionState,
+        val summary: LocalDataSummary,
+        val preferences: DaylightPreferences,
+        val confirmOpen: Boolean,
+        val exportRange: ExportRange,
+    )
+
+    private val statusBundleFlow = combine(
         permissionFlow,
         dataManagementRepository.observeLocalDataSummary(),
         preferencesRepository.preferencesFlow,
         confirmClearFlow,
+        exportRangeFlow,
+    ) { perms, summary, prefs, confirmOpen, range ->
+        PrivacyStatusBundle(perms, summary, prefs, confirmOpen, range)
+    }
+
+    val uiState: StateFlow<PrivacyUiState> = combine(
+        statusBundleFlow,
         exportStatusFlow,
-    ) { perms, summary, prefs, confirmOpen, exportStatus ->
+    ) { bundle, exportStatus ->
         PrivacyUiState(
-            permissionState = perms,
-            summary = summary,
-            preferences = prefs,
-            confirmClearAllOpen = confirmOpen,
+            permissionState = bundle.permissionState,
+            summary = bundle.summary,
+            preferences = bundle.preferences,
+            confirmClearAllOpen = bundle.confirmOpen,
+            exportRange = bundle.exportRange,
             exportStatusMessage = exportStatus,
             suggestedExportDate = timeProvider.todayDate().toString(),
         )
@@ -113,6 +133,10 @@ class PrivacyViewModel @Inject constructor(
 
     fun refreshPermissions() {
         permissionFlow.value = permissionChecker.currentState()
+    }
+
+    fun selectExportRange(range: ExportRange) {
+        exportRangeFlow.value = range
     }
 
     fun requestClearAllDialog(open: Boolean) {
@@ -143,7 +167,7 @@ class PrivacyViewModel @Inject constructor(
 
     fun exportCsv(uri: Uri) {
         viewModelScope.launch {
-            localDataExporter.exportCsvToUri(uri)
+            localDataExporter.exportCsvToUri(uri, exportRangeFlow.value)
                 .onSuccess { count ->
                     exportStatusFlow.value = "Saved CSV locally ($count primary records)."
                 }
@@ -155,7 +179,7 @@ class PrivacyViewModel @Inject constructor(
 
     fun exportPdf(uri: Uri) {
         viewModelScope.launch {
-            localDataExporter.exportPdfToUri(uri)
+            localDataExporter.exportPdfToUri(uri, exportRangeFlow.value)
                 .onSuccess { count ->
                     exportStatusFlow.value = "Saved PDF locally ($count primary records)."
                 }
@@ -317,6 +341,30 @@ fun PrivacyScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary,
                     )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.privacy_export_range_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.textPrimary,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            ExportRange.LAST_7_DAYS to R.string.privacy_range_7d,
+                            ExportRange.LAST_30_DAYS to R.string.privacy_range_30d,
+                            ExportRange.ALL_HISTORY to R.string.privacy_range_all,
+                        ).forEach { (range, labelRes) ->
+                            FilterChip(
+                                selected = uiState.exportRange == range,
+                                onClick = { viewModel.selectExportRange(range) },
+                                label = { Text(stringResource(labelRes)) },
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(14.dp))
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),

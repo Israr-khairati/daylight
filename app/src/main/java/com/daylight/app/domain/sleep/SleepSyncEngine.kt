@@ -8,6 +8,9 @@ import com.daylight.app.data.dao.ScreenEventDao
 import com.daylight.app.data.dao.SleepSessionDao
 import com.daylight.app.data.entities.SleepSessionEntity
 import com.daylight.app.data.repository.SleepRepository
+import com.daylight.app.domain.usage.RawUsageEvent
+import com.daylight.app.domain.usage.UsageCalculationEngine
+import com.daylight.app.domain.usage.UsageEventTypes
 import com.daylight.app.system.battery.BatteryStatusProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -30,13 +33,30 @@ class SleepSyncEngine @Inject constructor(
 ) {
     private val detectionEngine = SleepDetectionEngine()
 
-    suspend fun reconcileRecentSleepSessions(): Int = withContext(Dispatchers.IO) {
+    suspend fun reconcileRecentSleepSessions(
+        appActivityEvents: List<RawUsageEvent> = emptyList(),
+        defaultLauncherPackage: String? = null,
+    ): Int = withContext(Dispatchers.IO) {
         val now = timeProvider.nowMillis()
         val zoneId = timeProvider.zoneId()
         val windowStart = now - RECONCILE_LOOKBACK_MS
 
         val events = screenEventDao.getBetween(windowStart, now)
         if (events.size < 2) return@withContext 0
+
+        val ignoredPackages = buildSet {
+            addAll(UsageCalculationEngine.DEFAULT_EXCLUDED_PACKAGES)
+            if (!defaultLauncherPackage.isNullOrBlank()) add(defaultLauncherPackage)
+        }
+        val resumedAppEvents = appActivityEvents
+            .asSequence()
+            .filter {
+                it.eventType == UsageEventTypes.ACTIVITY_RESUMED &&
+                    it.packageName.isNotBlank() &&
+                    it.packageName !in ignoredPackages
+            }
+            .sortedBy { it.timestamp }
+            .toList()
 
         val allActive = sleepSessionDao.observeAllActive().first()
         val candidates = detectionEngine.detectSleepWindows(
@@ -106,6 +126,21 @@ class SleepSyncEngine @Inject constructor(
                     ?: latestExistingBatteryEnd
                     ?: if (isFreshWake) currentBattery else null
 
+                val preSleepEvent = resumedAppEvents.lastOrNull {
+                    it.timestamp in (candidate.startTime - PRE_SLEEP_APP_WINDOW_MS)..candidate.startTime
+                }
+                val lastPreSleepApp = preSleepEvent?.packageName
+                    ?: overlappingActive.firstNotNullOfOrNull { it.lastPreSleepAppPackage }
+
+                val postWakeEvent = resumedAppEvents.firstOrNull {
+                    it.timestamp in candidate.endTime..(candidate.endTime + POST_WAKE_APP_WINDOW_MS)
+                }
+                val firstPostWakeApp = postWakeEvent?.packageName
+                    ?: overlappingActive.firstNotNullOfOrNull { it.firstPostWakeAppPackage }
+                val morningPickupDelay = postWakeEvent?.let {
+                    ((it.timestamp - candidate.endTime + 30_000L) / 60_000L).toInt().coerceIn(0, 180)
+                } ?: overlappingActive.firstNotNullOfOrNull { it.morningPickupDelayMinutes }
+
                 val entity = SleepSessionEntity(
                     id = matchingExisting?.id ?: 0L,
                     startTime = candidate.startTime,
@@ -127,6 +162,9 @@ class SleepSyncEngine @Inject constructor(
                     deletedAt = null,
                     createdAt = matchingExisting?.createdAt ?: now,
                     timelineSegments = SleepTimelineCodec.encode(candidate.segments),
+                    lastPreSleepAppPackage = lastPreSleepApp,
+                    firstPostWakeAppPackage = firstPostWakeApp,
+                    morningPickupDelayMinutes = morningPickupDelay,
                 )
 
                 val savedId = sleepSessionDao.upsert(entity)
@@ -152,5 +190,7 @@ class SleepSyncEngine @Inject constructor(
         const val START_BATTERY_LOOKBACK_MS = 60L * 60L * 1000L
         const val START_BATTERY_LOOKAHEAD_MS = 15L * 60L * 1000L
         const val RECENT_BATTERY_OBSERVATION_MS = 45L * 60L * 1000L
+        const val PRE_SLEEP_APP_WINDOW_MS = 45L * 60L * 1000L
+        const val POST_WAKE_APP_WINDOW_MS = 180L * 60L * 1000L
     }
 }

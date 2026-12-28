@@ -33,6 +33,7 @@ data class AppUsageDisplayItem(
 )
 
 data class UsageUiState(
+    val appLimitsByPackage: Map<String, Int> = emptyMap(),
     val hasUsageAccess: Boolean = false,
     val selectedDate: String = "",
     val referenceToday: LocalDate = LocalDate.now(),
@@ -69,30 +70,43 @@ class UsageViewModel @Inject constructor(
     private val selectedAppsFlow = selectedDateFlow.flatMapLatest { date ->
         usageRepository.observeAppUsage(date)
     }
+    private val appLimitsFlow = usageRepository.observeAppLimits()
 
-    val uiState: StateFlow<UsageUiState> = combine(
+    private data class UsageDatesBundle(
+        val hasAccess: Boolean,
+        val referenceToday: LocalDate,
+        val selectedDate: String,
+        val allHistory: List<DailyUsageEntity>,
+        val limitsMap: Map<String, Int>,
+    )
+
+    private val datesAndLimitsFlow = combine(
         permissionFlow,
         referenceTodayFlow,
         selectedDateFlow,
-        usageRepository.observeAllDailyUsage(),
+        usageRepository.observeDailyUsageSince(
+            LocalDate.now(timeProvider.zoneId()).minusDays(89).toString(),
+        ),
+        appLimitsFlow,
+    ) { hasAccess, refToday, selectedDate, allHistory, limits ->
+        UsageDatesBundle(
+            hasAccess = hasAccess,
+            referenceToday = refToday,
+            selectedDate = selectedDate,
+            allHistory = allHistory,
+            limitsMap = limits.associate { it.packageName to it.dailyLimitMinutes },
+        )
+    }
+
+    val uiState: StateFlow<UsageUiState> = combine(
+        datesAndLimitsFlow,
         selectedHourlyFlow,
         selectedAppsFlow,
         refreshingFlow,
-    ) { values ->
-        val hasAccess = values[0] as Boolean
-        val referenceToday = values[1] as LocalDate
-        val selectedDate = values[2] as String
-        @Suppress("UNCHECKED_CAST")
-        val allHistory = values[3] as List<DailyUsageEntity>
-        @Suppress("UNCHECKED_CAST")
-        val hourly = values[4] as List<HourlyUsageEntity>
-        @Suppress("UNCHECKED_CAST")
-        val apps = values[5] as List<AppUsageEntity>
-        val isRefreshing = values[6] as Boolean
-
-        val selectedDaily = allHistory.firstOrNull { it.date == selectedDate }
-        val prevDate = runCatching { LocalDate.parse(selectedDate).minusDays(1).toString() }.getOrNull()
-        val prevDaily = prevDate?.let { d -> allHistory.firstOrNull { it.date == d } }
+    ) { bundle, hourly, apps, isRefreshing ->
+        val selectedDaily = bundle.allHistory.firstOrNull { it.date == bundle.selectedDate }
+        val prevDate = runCatching { LocalDate.parse(bundle.selectedDate).minusDays(1).toString() }.getOrNull()
+        val prevDaily = prevDate?.let { d -> bundle.allHistory.firstOrNull { it.date == d } }
         val delta = if (selectedDaily != null) {
             UsageMetricsCalculator.calculatePercentageChange(
                 currentMinutes = selectedDaily.screenOnMinutes,
@@ -115,14 +129,15 @@ class UsageViewModel @Inject constructor(
         }
 
         UsageUiState(
-            hasUsageAccess = hasAccess,
-            selectedDate = selectedDate,
-            referenceToday = referenceToday,
-            availableHistory = allHistory,
+            appLimitsByPackage = bundle.limitsMap,
+            hasUsageAccess = bundle.hasAccess,
+            selectedDate = bundle.selectedDate,
+            referenceToday = bundle.referenceToday,
+            availableHistory = bundle.allHistory,
             selectedDayUsage = selectedDaily,
             previousDayDeltaPercent = delta,
-            weeklyAverageMinutes = UsageMetricsCalculator.calculateWeeklyAverageMinutes(allHistory),
-            monthlyTotalMinutes = UsageMetricsCalculator.calculateMonthlyTotalMinutes(allHistory),
+            weeklyAverageMinutes = UsageMetricsCalculator.calculateWeeklyAverageMinutes(bundle.allHistory),
+            monthlyTotalMinutes = UsageMetricsCalculator.calculateMonthlyTotalMinutes(bundle.allHistory),
             nightTimeMinutes = UsageMetricsCalculator.calculateNightTimeUsage(hourly).totalMinutes,
             hourlyUsages = hourly,
             appUsages = appItems,
@@ -177,6 +192,7 @@ data class AppDetailsUiState(
     val monthlyMinutes: Int = 0,
     val activeDaysCount: Int = 0,
     val dailyHistory: List<AppUsageEntity> = emptyList(),
+    val dailyLimitMinutes: Int? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -184,7 +200,7 @@ data class AppDetailsUiState(
 class AppDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val timeProvider: TimeProvider,
-    usageRepository: UsageRepository,
+    private val usageRepository: UsageRepository,
     packageMetadataResolver: PackageMetadataResolver,
 ) : ViewModel() {
 
@@ -198,23 +214,27 @@ class AppDetailsViewModel @Inject constructor(
             val todayKey = today.toString()
             val weekAgoKey = today.minusDays(6).toString()
             val monthAgoKey = today.minusDays(29).toString()
-            usageRepository.observePackageUsageRange(
-                packageName = packageName,
-                startDate = monthAgoKey,
-                endDate = todayKey,
-            ).combine(MutableStateFlow(resolvedMetadata)) { rows, meta ->
+            combine(
+                usageRepository.observePackageUsageRange(
+                    packageName = packageName,
+                    startDate = monthAgoKey,
+                    endDate = todayKey,
+                ),
+                usageRepository.observeAppLimit(packageName),
+            ) { rows, limit ->
                 val todayMins = rows.firstOrNull { it.date == todayKey }?.foregroundMinutes ?: 0
                 val weeklyMins = rows.filter { it.date >= weekAgoKey }.sumOf { it.foregroundMinutes }
                 val monthlyMins = rows.sumOf { it.foregroundMinutes }
                 AppDetailsUiState(
                     packageName = packageName,
-                    metadata = meta,
+                    metadata = resolvedMetadata,
                     referenceToday = today,
                     todayMinutes = todayMins,
                     weeklyMinutes = weeklyMins,
                     monthlyMinutes = monthlyMins,
                     activeDaysCount = rows.count { it.foregroundMinutes > 0 },
                     dailyHistory = rows.sortedByDescending { it.date },
+                    dailyLimitMinutes = limit?.dailyLimitMinutes,
                 )
             }
         }
@@ -230,5 +250,12 @@ class AppDetailsViewModel @Inject constructor(
 
     fun refreshDate() {
         currentDateFlow.value = timeProvider.todayDate()
+    }
+
+    fun setAppLimit(minutes: Int?) {
+        if (packageName.isBlank()) return
+        viewModelScope.launch {
+            usageRepository.setAppLimit(packageName, minutes)
+        }
     }
 }

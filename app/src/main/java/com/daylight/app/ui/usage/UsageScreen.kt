@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -357,6 +358,7 @@ fun UsageScreen(
                             icon = item.metadata.icon,
                             foregroundMinutes = item.entity.foregroundMinutes,
                             percentageOfRecordedApps = item.percentageOfApps,
+                            dailyLimitMinutes = uiState.appLimitsByPackage[item.entity.packageName],
                             onClick = { onOpenAppDetails(item.entity.packageName) },
                         )
                     }
@@ -473,6 +475,65 @@ fun AppDetailsScreen(
                             label = stringResource(R.string.usage_active_days_recorded),
                             value = stringResource(R.string.usage_active_days_value, uiState.activeDaysCount),
                         )
+                    }
+                }
+
+                item {
+                    DaylightCard(modifier = Modifier.padding(bottom = 16.dp)) {
+                        Text(
+                            text = stringResource(R.string.usage_app_limit_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val statusText = uiState.dailyLimitMinutes?.let { limit ->
+                            if (uiState.todayMinutes > limit) {
+                                stringResource(
+                                    R.string.usage_app_limit_exceeded,
+                                    DaylightFormatters.formatDuration(uiState.todayMinutes),
+                                    DaylightFormatters.formatDuration(limit),
+                                )
+                            } else {
+                                val left = (limit - uiState.todayMinutes).coerceAtLeast(0)
+                                "${stringResource(R.string.usage_app_limit_value, DaylightFormatters.formatDuration(limit))} · ${
+                                    stringResource(R.string.usage_app_limit_left, DaylightFormatters.formatDuration(left))
+                                }"
+                            }
+                        } ?: stringResource(R.string.usage_app_limit_unset)
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (uiState.dailyLimitMinutes != null && uiState.todayMinutes > uiState.dailyLimitMinutes!!) {
+                                colors.warning
+                            } else {
+                                colors.textSecondary
+                            },
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val options = listOf<Int?>(null, 15, 30, 60, 120, 180)
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            options.forEach { optionMinutes ->
+                                val selected = uiState.dailyLimitMinutes == optionMinutes
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { viewModel.setAppLimit(optionMinutes) },
+                                    label = {
+                                        Text(
+                                            text = if (optionMinutes == null) {
+                                                stringResource(R.string.settings_chip_unset)
+                                            } else {
+                                                DaylightFormatters.formatDuration(optionMinutes)
+                                            },
+                                        )
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
 

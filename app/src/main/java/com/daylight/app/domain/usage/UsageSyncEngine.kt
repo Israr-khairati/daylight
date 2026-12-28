@@ -25,7 +25,12 @@ import javax.inject.Singleton
 import kotlin.math.max
 
 sealed interface UsageSyncOutcome {
-    data class Success(val eventsIngested: Int, val daysUpdated: Int) : UsageSyncOutcome
+    data class Success(
+        val eventsIngested: Int,
+        val daysUpdated: Int,
+        val appActivityEvents: List<RawUsageEvent> = emptyList(),
+        val defaultLauncherPackage: String? = null,
+    ) : UsageSyncOutcome
     data object SkippedNoPermission : UsageSyncOutcome
     data object Throttled : UsageSyncOutcome
     data class Failed(val reason: String) : UsageSyncOutcome
@@ -180,9 +185,16 @@ class UsageSyncEngine @Inject constructor(
                             ),
                         )
 
+                        val appEvents = result.events.filter {
+                            (it.eventType == UsageEventTypes.ACTIVITY_RESUMED ||
+                                it.eventType == UsageEventTypes.KEYGUARD_HIDDEN) &&
+                                it.packageName.isNotBlank()
+                        }
                         UsageSyncOutcome.Success(
                             eventsIngested = result.events.size,
                             daysUpdated = computed.dailyUsages.size,
+                            appActivityEvents = appEvents,
+                            defaultLauncherPackage = launcherPkg,
                         )
                     } catch (t: Throwable) {
                         val safeMessage = sanitizeSyncError(t)

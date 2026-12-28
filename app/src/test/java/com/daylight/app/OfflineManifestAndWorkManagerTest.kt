@@ -72,4 +72,64 @@ class OfflineManifestAndWorkManagerTest {
         assertEquals("Hidden app", missing.displayName)
         assertNull(missing.icon)
     }
+
+    @Test
+    fun packageMetadataResolver_cachesRepeatedLookupsInMemory() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val resolver = AndroidPackageMetadataResolver(context)
+        val first = resolver.resolve("com.nonexistent.cached_test")
+        val second = resolver.resolve("com.nonexistent.cached_test")
+        assertTrue("Repeated resolution should return cached instance", first === second)
+        resolver.clearCache()
+    }
+
+    @Test
+    fun manifest_registersBedtimeAlarmAndWidgetWithoutExactAlarmPermission() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val pkgInfo = context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.GET_PERMISSIONS or PackageManager.GET_RECEIVERS,
+        )
+        val permissions = pkgInfo.requestedPermissions?.toSet() ?: emptySet()
+        assertFalse(permissions.contains("android.permission.SCHEDULE_EXACT_ALARM"))
+        assertFalse(permissions.contains("android.permission.USE_EXACT_ALARM"))
+
+        val receivers = pkgInfo.receivers?.toList() ?: emptyList()
+        val alarmReceiver = receivers.firstOrNull { it.name.endsWith("BedtimeAlarmReceiver") }
+        val widgetReceiver = receivers.firstOrNull { it.name.endsWith("DaylightWidgetProvider") }
+        assertTrue(alarmReceiver != null)
+        assertFalse("BedtimeAlarmReceiver must be non-exported", alarmReceiver!!.exported)
+        assertTrue(widgetReceiver != null)
+        assertTrue("DaylightWidgetProvider must be exported for launcher updates", widgetReceiver!!.exported)
+    }
+
+    @Test
+    fun bedtimeAlarmScheduler_schedulesAndCancelsWindowWithoutPermissions() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val fixedTime = object : com.daylight.app.core.utilities.TimeProvider {
+            override fun nowMillis(): Long = 1_766_500_000_000L
+            override fun zoneId(): java.time.ZoneId = java.time.ZoneId.of("Asia/Kolkata")
+        }
+        val scheduler = com.daylight.app.system.notifications.BedtimeAlarmScheduler(context, fixedTime)
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val shadowAlarm = org.robolectric.Shadows.shadowOf(alarmManager)
+
+        scheduler.syncBedtimeAlarm(
+            com.daylight.app.core.preferences.DaylightPreferences(
+                notificationsEnabled = true,
+                sleepReminderEnabled = true,
+                preferredBedtimeMinutes = 23 * 60,
+            ),
+        )
+        assertEquals(1, shadowAlarm.scheduledAlarms.size)
+
+        scheduler.syncBedtimeAlarm(
+            com.daylight.app.core.preferences.DaylightPreferences(
+                notificationsEnabled = false,
+                sleepReminderEnabled = true,
+                preferredBedtimeMinutes = 23 * 60,
+            ),
+        )
+        assertEquals(0, shadowAlarm.scheduledAlarms.size)
+    }
 }

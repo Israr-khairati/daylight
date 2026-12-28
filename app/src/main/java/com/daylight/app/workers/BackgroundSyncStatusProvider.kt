@@ -17,6 +17,8 @@ import com.daylight.app.domain.usage.UsageSyncEngine
 import com.daylight.app.domain.usage.UsageSyncOutcome
 import com.daylight.app.system.battery.BatteryCheckpointTracker
 import com.daylight.app.system.notifications.NotificationEvaluator
+import com.daylight.app.system.widget.NoOpWidgetRefresher
+import com.daylight.app.system.widget.WidgetRefresher
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -40,6 +42,7 @@ class DaylightReconciliationCoordinator @Inject constructor(
     private val preferencesRepository: UserPreferencesRepository,
     private val notificationEvaluator: NotificationEvaluator,
     private val timeProvider: TimeProvider,
+    private val widgetRefresher: WidgetRefresher = NoOpWidgetRefresher,
 ) {
     private val mutex = Mutex()
 
@@ -50,7 +53,10 @@ class DaylightReconciliationCoordinator @Inject constructor(
         batteryCheckpointTracker.capturePassiveSample(workerName)
         val usageOutcome = usageSyncEngine.syncRecentUsage(force = force, workerName = workerName)
         if (usageOutcome is UsageSyncOutcome.Success) {
-            sleepSyncEngine.reconcileRecentSleepSessions()
+            sleepSyncEngine.reconcileRecentSleepSessions(
+                appActivityEvents = usageOutcome.appActivityEvents,
+                defaultLauncherPackage = usageOutcome.defaultLauncherPackage,
+            )
 
             val retentionDays = preferencesRepository.preferencesFlow.first().rawEventRetentionDays
             val cutoff = timeProvider.nowMillis() - retentionDays.toLong() * 86_400_000L
@@ -58,6 +64,7 @@ class DaylightReconciliationCoordinator @Inject constructor(
             batterySampleDao.deleteOlderThan(cutoff)
 
             notificationEvaluator.evaluateAndNotify()
+            widgetRefresher.refreshAll()
         }
         usageOutcome
     }
