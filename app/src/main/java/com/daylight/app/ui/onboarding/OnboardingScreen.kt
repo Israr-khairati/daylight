@@ -7,7 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,13 +46,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -460,33 +458,28 @@ private fun InitialAnalysisStep(
     }
 }
 
-/** Flat horizon mark echoing the Daylight launcher emblem, without gradient glows. */
+/** Squircle launcher badge echoing the Daylight sunrise-to-moon adaptive emblem. */
 @Composable
 private fun DaylightHorizonMark(modifier: Modifier = Modifier) {
-    val colors = LocalDaylightColors.current
-    Canvas(modifier = modifier.size(52.dp)) {
-        val w = size.width
-        val h = size.height
-        drawArc(
-            color = colors.sleepAccent,
-            startAngle = 180f,
-            sweepAngle = 180f,
-            useCenter = false,
-            topLeft = Offset(w * 0.14f, h * 0.24f),
-            size = Size(w * 0.72f, h * 0.72f),
-            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
+    Box(
+        modifier = modifier
+            .size(56.dp)
+            .clip(RoundedCornerShape(14.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_background),
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(scaleX = 1.5f, scaleY = 1.5f),
         )
-        drawCircle(
-            color = colors.primaryAccent,
-            radius = w * 0.13f,
-            center = Offset(w * 0.5f, h * 0.44f),
-        )
-        drawLine(
-            color = colors.textPrimary,
-            start = Offset(w * 0.1f, h * 0.66f),
-            end = Offset(w * 0.9f, h * 0.66f),
-            strokeWidth = 2.2.dp.toPx(),
-            cap = StrokeCap.Round,
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_foreground),
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(scaleX = 1.5f, scaleY = 1.5f),
         )
     }
 }

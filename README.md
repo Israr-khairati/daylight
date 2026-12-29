@@ -2,7 +2,7 @@
 
 **Daylight** is an offline-first, privacy-focused native Android personal intelligence dashboard built with **Kotlin** and **Jetpack Compose**. Inspired by minimal system wellbeing dashboards such as Vivo Jovi Home and OxygenOS, Daylight tracks screen time, application usage, phone-free intervals, and estimated sleep windows **100% locally on your device**—with no user accounts, no cloud sync, no analytics SDKs, and no internet permission.
 
-- **Current Version:** `v1.0.9` (`versionCode 12`)
+- **Current Version:** `v1.0.10` (`versionCode 13`)
 - **Latest APK Download:** [GitHub Releases](https://github.com/Israr-khairati/daylight/releases/latest)
 - **Platform:** Android 9.0+ (`minSdk 28`, `targetSdk 35`)
 - **Primary Target Hardware:** OnePlus Nord 4 (OxygenOS 14 / 15)
@@ -22,7 +22,7 @@
 
 ## Download, Install & OTA Updates
 
-1. **Direct Download:** Open the [Latest GitHub Release](https://github.com/Israr-khairati/daylight/releases/latest) on Android and tap `Daylight-v1.0.9-release.apk`.
+1. **Direct Download:** Open the [Latest GitHub Release](https://github.com/Israr-khairati/daylight/releases/latest) on Android and tap `Daylight-v1.0.10-release.apk`.
 2. **Automatic OTA Updates (while Daylight remains 100% offline):**
    - Daylight never includes `INTERNET` or self-installer permissions, so it does not phone home on its own.
    - Install **[Obtainium](https://obtainium.imranr.dev/)** and add `https://github.com/Israr-khairati/daylight` to receive automatic release notifications and seamless one-tap upgrades (all CI releases and local builds share the same signing certificate).

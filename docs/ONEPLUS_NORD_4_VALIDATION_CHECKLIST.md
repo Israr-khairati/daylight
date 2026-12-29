@@ -1,11 +1,11 @@
 # OnePlus Nord 4 — Physical Device Validation Checklist (Pending Manual Execution)
 
-> **Status:** **PENDING** — No physical OnePlus Nord 4 was connected to the build VM (`adb devices` empty). Complete these checks directly on your device after installing `Daylight-v1.0.9-release.apk`.
+> **Status:** **PENDING** — No physical OnePlus Nord 4 was connected to the build VM (`adb devices` empty). Complete these checks directly on your device after installing `Daylight-v1.0.10-release.apk`.
 
 ## 1. Installation & Permissions (OxygenOS 14 / 15)
-- [ ] Install `Daylight-v1.0.9-release.apk` (`versionName 1.0.9`, `versionCode 12`) on OnePlus Nord 4 (verify clean in-place upgrade over v1.0.8 and Room `v3 -> v4` migration via matching signing certificate).
+- [ ] Install `Daylight-v1.0.10-release.apk` (`versionName 1.0.10`, `versionCode 13`) on OnePlus Nord 4 (verify clean in-place upgrade over v1.0.9 via matching signing certificate).
 - [ ] Optionally run `./gradlew connectedDebugAndroidTest` via USB ADB to execute `DaylightDeviceInstrumentationTest` (`Room` + `WorkManager` + hardware `PdfDocument`) directly on device.
-- [ ] Verify onboarding Steps 1–5 render cleanly in **Cloud Mist** default theme and Material You monochrome adaptive launcher icon renders cleanly.
+- [ ] Verify the new Dawn-to-Dusk sunrise & crescent moon launcher icon (Squircle/Circle/Material You monochrome cutout), onboarding Step 1 badge, and status bar notification icon (`ic_notification`) render cleanly in OxygenOS 14/15.
 - [ ] Grant **Usage Access**; verify the "Toggle greyed out -> App Info -> Allow restricted settings" guide works if sideload restriction appears.
 - [ ] Verify app labels and icons resolve cleanly for launcher apps without `QUERY_ALL_PACKAGES`.
 

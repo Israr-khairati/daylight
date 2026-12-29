@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.10] — 2026-12-29 (`versionCode 13`)
+### Dawn-to-Dusk Sun & Moon Launcher Logo, Status Bar Vector & Onboarding Emblem
+- **Adaptive Launcher Icon Redesign (`ic_launcher_background`, `ic_launcher_foreground`):** Replaced dark icon layers with diagonal Cloud Mist dawn-blue -> peach -> coral -> twilight-indigo gradient framing a balanced 72dp-cropped S-wave, rising 5-ray golden sun dome, and deep midnight-indigo dusk dome cradling a silver-white crescent moon.
+- **Material You Monochrome & Notification Icons (`ic_launcher_monochrome`, `ic_notification`, `LocalNotificationHelper`):** Added transparent `evenOdd` crescent-moon cutouts so Android 13–15 themed launchers and status bar notifications (`24dp` monochrome vector) render cleanly without solid icon blobs.
+- **Onboarding Step 1 Sync (`OnboardingScreen`):** Updated `DaylightHorizonMark` welcome badge to render the exact adaptive sunrise-to-moon squircle artwork cleanly across Compose previews and device screens.
+- **Verification:** `63 / 63` JVM/Robolectric tests pass (`0` failed, `0` skipped), `0` Lint errors and `0` code/resource warnings, and signed release APK (`3,492,082` bytes) passes `aapt2` & `apksigner` checks.
+
 ## [1.0.9] — 2026-12-28 (`versionCode 12`)
 ### Home Widget, Per-App Limits, Sleep Habits, Goal Streaks & Enhanced PDF/CSV Reports
 - **Offline Home Screen Widget (`DaylightWidgetProvider`):** Glanceable dark launcher widget showing today's screen time, daily goal progress bar, last primary sleep duration, and longest phone-free break without network permissions or background polling.

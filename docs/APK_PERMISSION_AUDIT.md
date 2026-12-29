@@ -1,9 +1,9 @@
-# Daylight — Final APK Permission Audit (v1.0.9)
+# Daylight — Final APK Permission Audit (v1.0.10)
 
 **Tooling:** `/opt/android-sdk/build-tools/35.0.0/aapt2` & `apksigner`  
-**Debug APK:** `app/build/outputs/apk/debug/app-debug.apk` (`62,964,520` bytes / `60 MB`, `com.daylight.app.debug`)  
-**Release APK:** `Daylight-v1.0.9-release.apk` (`3,471,802` bytes / `3.3 MB`, `com.daylight.app`, `versionCode 12`, `apksigner` SHA-256 `7d696dc5...92e` verified)  
-**AndroidTest APK:** `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` (`2,575,613` bytes / `2.5 MB`)
+**Debug APK:** `app/build/outputs/apk/debug/app-debug.apk` (`62,600,142` bytes / `60 MB`, `com.daylight.app.debug`)  
+**Release APK:** `Daylight-v1.0.10-release.apk` (`3,492,082` bytes / `3.3 MB`, `com.daylight.app`, `versionCode 13`, `apksigner` SHA-256 `7d696dc5...92e` verified)  
+**AndroidTest APK:** `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` (`2,564,768` bytes / `2.4 MB`)
 
 ## Permissions Observed in Final Release APK (`aapt2 dump permissions`)
 

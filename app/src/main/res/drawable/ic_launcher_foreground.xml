@@ -1,32 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Subtle sleep-accent arc -->
+
+    <!-- Warm morning dome fill -->
+    <path android:pathData="M26,54 A14,14 0 0,1 54,54 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="40"
+                android:endY="40"
+                android:startX="40"
+                android:startY="54"
+                android:type="linear">
+                <item android:color="#FFFFF9E6" android:offset="0.0" />
+                <item android:color="#CCFFE9B8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Deep twilight indigo night dome fill -->
+    <path android:pathData="M54,54 A14,14 0 0,0 82,54 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="68"
+                android:endY="68"
+                android:startX="68"
+                android:startY="54"
+                android:type="linear">
+                <item android:color="#FF1D2B59" android:offset="0.0" />
+                <item android:color="#FF111A3A" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Rising golden sun semicircle -->
+    <path android:pathData="M33,54 A7,7 0 0,1 47,54 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="40"
+                android:endY="54"
+                android:startX="40"
+                android:startY="47"
+                android:type="linear">
+                <item android:color="#FFFFFFFF" android:offset="0.0" />
+                <item android:color="#FFFFB319" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 5 rounded sunbeams -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M30,58 A24,24 0 0,1 78,58"
-        android:strokeWidth="4"
-        android:strokeColor="#91A9E8"
-        android:strokeLineCap="round" />
-    <!-- Primary cyan rising disc -->
+        android:pathData="M40.0,44.7 L40.0,42.9 M35.35,45.95 L34.45,44.4 M44.65,45.95 L45.55,44.4 M31.95,49.35 L30.4,48.45 M48.05,49.35 L49.6,48.45"
+        android:strokeColor="#FFF59E0B"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.8" />
+
+    <!-- Silver-white crescent moon -->
     <path
-        android:fillColor="#64C5C0"
-        android:pathData="M54,40 A14,14 0 1,1 53.99,40 Z" />
-    <!-- Horizon line -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M28,64 L80,64"
-        android:strokeWidth="3.5"
-        android:strokeColor="#F4F7FA"
-        android:strokeLineCap="round" />
-    <!-- Subtle lower reflection -->
+        android:fillColor="#FFF8FAFC"
+        android:pathData="M72.528,61.687 A4.9,4.9 0 1,1 67.536,55.507 A4.0,4.0 0 0,0 72.528,61.687 Z" />
+
+    <!-- Horizon bar -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M38,72 L70,72"
-        android:strokeWidth="2.5"
-        android:strokeColor="#64C5C0"
-        android:strokeLineCap="round" />
+        android:pathData="M24.5,54 L83.5,54"
+        android:strokeColor="#FF111726"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.7" />
+
+    <!-- Continuous dawn-to-dusk S-wave frame -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M26,54 A14,14 0 0,1 54,54 A14,14 0 0,0 82,54"
+        android:strokeColor="#FF111726"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.7" />
 </vector>
